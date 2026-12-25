@@ -25,13 +25,11 @@
       "service": {
         "port": 3497,
         "option": "port"
-      },
-      "icon": "page/icon.svg"
+      }
     },
     "options": {
       "port": 3497
-    },
-    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiPgogIDxyZWN0IHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgcng9IjgiIGZpbGw9IiMzNTRFRDQiLz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgIDxjaXJjbGUgY3g9IjE0IiBjeT0iMTQiIHI9IjkiLz4KICAgIDxwYXRoIGQ9Im0yMC41IDIwLjUgNiA2IiBzdHJva2Utd2lkdGg9IjMuNCIvPgogICAgPHBhdGggZD0iTTkuNSAxNGE0LjUgNC41IDAgMCAxIDkgMGwtLjMgMi41TTE0IDE0bC0uNiA0IiBzdHJva2U9IiM5NUY3RTQiLz4KICA8L2c+Cjwvc3ZnPg0K"
+    }
   },
   "scripts": {
     "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.mjs",
