@@ -2,11 +2,12 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "typescript": "^7.1.2",
-    "lmfpd-sdk": "0.4.0"
+    "lmfpd-data": "0.0.1797940686959",
+    "lmfpd-sdk": "0.4.0",
+    "typescript": "^7.1.2"
   },
   "name": "magprobe",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "main": "./dist/index.mjs",
   "keywords": [
@@ -32,10 +33,12 @@
     }
   },
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.mjs",
+    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.mjs && node scripts/bank.mjs",
     "start": "node dist/index.mjs",
     "test": "node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "check": "npm run build && node --check page/app.js && node --check page/boot.js && npm test",
+    "stage": "node scripts/package.mjs"
   },
   "description": "Compare model fingerprints in Magpie with the Dubias reference bank to spot potential model substitutions."
 }

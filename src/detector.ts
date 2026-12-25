@@ -1,7 +1,8 @@
+import { fileURLToPath } from 'node:url'
 import { loadDetector, type DetectResult } from 'lmfpd-sdk'
 
 export async function detect(baseUrl: string, apiKey: string, model: string, signal: AbortSignal, onProgress: (index: number, state: string) => void) {
-  const detector = await loadDetector()
+  const detector = await loadDetector({ source: fileURLToPath(new URL('../dist/data/', import.meta.url)) })
   signal.throwIfAborted()
   return summarize(await detector.detect({
     baseUrl, apiKey, model, api: 'chat_completions', stream: false, parallel: 1

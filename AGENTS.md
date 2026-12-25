@@ -35,3 +35,8 @@ Examples:
 - `feat(probe): compare model responses against expected behavior`
 - `fix(ui): show timeouts as inconclusive`
 - `test(probe): cover empty responses`
+
+## Continuous integration
+
+Follow [.github/CI.md](.github/CI.md). Run `npm run check` before committing
+and verify packaging changes with `npm run stage` in a clean checkout.

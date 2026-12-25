@@ -24,19 +24,29 @@ Probabilities are relative to the reference bank. An unknown model can
 resemble a listed one. Inconclusive results and request failures provide
 no evidence of a model substitution.
 
-The SDK downloads and caches its reference bank on first use. Scoring runs
+The ZIP includes a pinned Dubias reference bank. Scoring runs
 locally. MagProbe does not save responses or gateway credentials. Magpie and
 the provider may apply their own logging settings.
 
+## Installation warnings
+
+Magpie may flag network requests in the bundled SDK. The plugin serves its
+page on loopback, lists gateway models and sends generated challenges through
+the local gateway. Magpie forwards them to the selected provider. The plugin
+uses the local reference directory and does not need the SDK download path.
+The host grants local service code filesystem access. MagProbe reads its UI
+and reference files and does not request agent conversations.
+
+Install the extracted CI artifact. A source checkout also contains test
+clients and development files that Magpie can flag during installation.
+
 ## Development
 
-Use Node.js 24 or newer and npm. The first integration test needs network
-access to download reference data unless it is already cached.
+Use Node.js 24 and npm. See [CI guidelines](https://github.com/Jov3c/MagProbe/blob/main/.github/CI.md).
 
 ```sh
 npm ci
-npm run build
-npm test
+npm run check
 npm start
 ```
 
@@ -44,4 +54,4 @@ Open http://127.0.0.1:3497 for standalone testing. The gateway defaults to
 127.0.0.1:3425. Magpie supplies MAGPIE_ADDR and MAGPIE_KEY in the plugin host.
 The service uses the local gateway port and binds only to loopback.
 
-The build bundles lmfpd-sdk under its MIT license. See THIRD_PARTY_NOTICES.
+The build bundles lmfpd-sdk and lmfpd-data under their MIT licenses. See THIRD_PARTY_NOTICES.

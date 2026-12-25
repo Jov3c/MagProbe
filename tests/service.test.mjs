@@ -32,6 +32,14 @@ test('gateway selection, access control and scoring', async t => {
     const content = Array.from({ length: 332 }, (_, i) => 1 + (requests.length * 29 + i * i) % 355).join(', ')
     res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }))
   }))
+  const fetchLocal = globalThis.fetch
+  const destinations = new Set()
+  t.mock.method(globalThis, 'fetch', (input, options) => {
+    const target = new URL(input)
+    destinations.add(target.origin)
+    if (target.origin !== gateway && target.origin !== url) throw Error('Unexpected external request')
+    return fetchLocal(input, options)
+  })
   const url = await listen(t, service(gateway + '/v1', 'test'))
   const html = await (await fetch(url)).text()
   const headers = { 'X-MagProbe': html.match(/'X-MagProbe': '([^']+)'/)[1] }
@@ -48,6 +56,7 @@ test('gateway selection, access control and scoring', async t => {
   const failure = await (await run('demo/error')).json()
   assert.equal(failure.status, 'Request failed')
   assert.deepEqual(failure.candidates, [])
+  assert.deepEqual(destinations, new Set([url, gateway]))
 })
 
 test('a scored round preserves all candidates', () => {
