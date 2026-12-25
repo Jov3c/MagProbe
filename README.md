@@ -19,7 +19,7 @@ testing one endpoint. Routing groups can send samples to different backends.
 
 ## Results
 
-Three valid responses can produce a ranking of up to five candidates.
+Three valid responses can produce a calibrated ranking. The first eight candidates are visible by default. Partial results show ranks without probabilities.
 Probabilities are relative to the reference bank. An unknown model can
 resemble a listed one. Inconclusive results and request failures provide
 no evidence of a model substitution.

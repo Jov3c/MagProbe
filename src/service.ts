@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { detect } from './detector.ts'
 
-const page = readFileSync(new URL('../page/app.html', import.meta.url), 'utf8')
+const asset = (name: string) => readFileSync(new URL('../page/' + name, import.meta.url), 'utf8')
+const page = asset('app.html').replace('/* styles */', asset('app.css')).replace('/* script */', asset('app.js'))
 
 export function service(baseUrl: string, key: string) {
   const token = randomUUID()
   let models = new Set<string>()
   let active = false
+  let states: string[] = []
   return createServer(async (req, res) => {
     if (req.headers.host !== '127.0.0.1:' + req.socket.localPort) {
       res.writeHead(403).end()
@@ -50,6 +52,10 @@ export function service(baseUrl: string, key: string) {
       }
       return
     }
+    if (req.method === 'GET' && url.pathname === '/progress') {
+      res.end(JSON.stringify({ states }))
+      return
+    }
     const model = url.searchParams.get('model')
     if (req.method !== 'POST' || url.pathname !== '/detect' || !model || !models.has(model)) {
       res.writeHead(400).end()
@@ -60,10 +66,14 @@ export function service(baseUrl: string, key: string) {
       return
     }
     active = true
+    states = Array(3).fill('queued')
     const controller = new AbortController()
     res.on('close', () => controller.abort())
     try {
-      res.end(JSON.stringify(await detect(baseUrl, key || 'magpie', model, controller.signal)))
+      const result = await detect(baseUrl, key || 'magpie', model, controller.signal, (index, state) => {
+        states[index] = state
+      })
+      res.end(JSON.stringify(result))
     } catch {
       res.end(JSON.stringify({ error: 'Detection failed. Check reference data access and gateway connectivity.' }))
     } finally {

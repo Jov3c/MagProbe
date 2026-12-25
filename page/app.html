@@ -1,152 +1,52 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MagProbe</title>
-<style>
-  * { box-sizing: border-box }
-  body { margin: 0; font: 14px/1.55 system-ui; color: CanvasText; background: Canvas;
-    --line: color-mix(in srgb, CanvasText 14%, transparent);
-    --muted: color-mix(in srgb, CanvasText 65%, Canvas); --accent: #4263dc }
-  main { max-width: 820px; padding: clamp(18px,5vw,52px); margin: auto }
-  h1,h2,p { margin: 0 }
-  h1 { font-size: 26px; letter-spacing: -.8px }
-  h2 { font-size: 17px; margin-bottom: 6px }
-  p,small { color: var(--muted) }
-  section { border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-top: 24px }
-  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap }
-  label { flex: 1 1 180px; min-width: 0; font-weight: 550 }
-  select,button { border-radius: 8px; padding: 9px 12px; border: 1px solid var(--line);
-    color: inherit; background: Canvas; font: inherit }
-  select { display: block; width: 100%; margin-top: 6px; font-weight: 400 }
-  button { cursor: pointer; font-weight: 550 }
-  button:disabled { opacity: .5; cursor: default }
-  button:hover:enabled { filter: brightness(.93) }
-  #run { color: white; background: var(--accent) }
-  footer { margin-top: 22px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
-  small { margin-right: auto }
-  #status { margin: 16px 0; overflow-wrap: anywhere }
-  #summary { overflow-wrap: anywhere }
-  .candidate { margin-top: 18px; display: grid; grid-template-columns: 1fr auto; gap: 6px }
-  .track { background: var(--line); height: 6px; border-radius: 4px; grid-column: 1/-1 }
-  .bar { background: var(--accent); height: 100%; border-radius: inherit }
-  #note { margin-top: 22px; font-size: 12px }
-</style>
+<style>/* styles */</style>
 <main>
-  <header class="row">
-    <div style="flex:1"><h1>MagProbe</h1><p>Model fingerprint detection</p></div>
-    <button id="refresh">Refresh models</button>
+  <header>
+    <h1 data-t="title"></h1>
+    <button id="refresh">
+      <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>
+      <span data-t="refresh"></span>
+    </button>
+    <select id="language" aria-label="语言 / Language">
+      <option value="zh-CN">简体中文</option><option value="en">English</option>
+    </select>
   </header>
-  <section>
-    <div class="row">
-      <label>Provider<select id="provider"></select></label>
-      <label style="flex-grow:2">Model<select id="model"></select></label>
+  <section class="card setup">
+    <div class="fields">
+      <label><span data-t="provider"></span><select id="provider"></select></label>
+      <div class="picker">
+        <span data-t="model" id="modelLabel"></span>
+        <button id="model" popovertarget="menu" aria-labelledby="modelLabel selected"><span id="selected"></span></button>
+        <div popover id="menu">
+          <input type="search" id="search" autocomplete="off">
+          <div id="choices"></div>
+        </div>
+      </div>
+      <button id="run" disabled></button>
     </div>
-    <footer>
-      <small>3 requests via Magpie Gateway. Usage charges may apply.</small>
-      <button id="cancel" hidden>Cancel</button>
-      <button id="run" disabled>Run detection</button>
-    </footer>
   </section>
-  <p id="status" role="status"></p>
-  <section id="result" hidden>
-    <h2 id="headline"></h2>
-    <p id="summary"></p>
-    <div id="ranking"></div>
-    <p id="note">Probabilities compare candidates in the Dubias reference bank only. A close match cannot confirm model identity.</p>
+  <footer><span data-t="cost"></span><span id="route" data-t="route" hidden></span></footer>
+  <p id="message" role="status"></p>
+  <div id="samples" hidden>
+    <header><h2 data-t="samples"></h2><time></time></header>
+    <div class="card" id="steps"></div>
+  </div>
+  <section id="results" hidden>
+    <header><h2 data-t="result"></h2><small id="meta"></small></header>
+    <div class="card summary">
+      <div><small id="caption"></small><strong id="top"></strong><p id="family"></p></div>
+      <div id="score"><strong id="percent"></strong><small data-t="confidence"></small></div>
+    </div>
+    <p id="notice"></p>
+    <div id="list" class="card">
+      <ol></ol>
+      <button id="more"></button>
+    </div>
   </section>
 </main>
-<script>
-  document.documentElement.style.colorScheme = new URLSearchParams(location.search).get('theme') || 'light dark'
-  const el = id => document.getElementById(id)
-  const provider = el('provider'), model = el('model'), statusLine = el('status')
-  const group = id => id.includes('/') ? id.split('/')[0] : 'Gateway'
-  let models = [], controller
-
-  async function request(path, options) {
-    const response = await fetch(new URL(path, location.href), {
-      ...options, headers: { 'X-MagProbe': 'MAGPROBE_TOKEN' }
-    })
-    if (!response.ok) throw Error('Service unavailable. Reload MagProbe.')
-    const data = await response.json()
-    if (data.error) throw Error(data.error)
-    return data
-  }
-
-  function busy(value) {
-    for (const id of ['refresh', 'provider', 'model']) el(id).disabled = value
-    el('run').disabled = value || !model.value
-  }
-
-  function selectModels() {
-    model.replaceChildren(...models.filter(id => group(id) === provider.value).map(id => new Option(id)))
-    statusLine.textContent = provider.value === 'group' ? 'Routing groups may use different providers across requests.' : ''
-    el('result').hidden = true
-  }
-
-  async function refresh() {
-    busy(true)
-    models = []
-    provider.replaceChildren()
-    model.replaceChildren()
-    el('result').hidden = true
-    statusLine.textContent = 'Loading gateway models…'
-    try {
-      models = (await request('models')).models
-      provider.replaceChildren(...Array.from(new Set(models.map(group)), name => new Option(name)))
-      selectModels()
-      if (!models.length) statusLine.textContent = 'No models available. Configure a provider in Magpie and refresh.'
-    } catch (error) {
-      statusLine.textContent = error.message
-    } finally {
-      busy(false)
-    }
-  }
-
-  function render(data, elapsed) {
-    el('headline').textContent = data.candidates.length ? 'Closest match · ' + data.candidates[0].name : data.status
-    el('summary').textContent = model.value + ' · ' + data.used + '/3 valid · ' + data.failed + ' failed · ' + elapsed + 's'
-    el('ranking').replaceChildren()
-    for (const item of data.candidates) {
-      const row = document.createElement('div')
-      row.className = 'candidate'
-      row.innerHTML = '<span></span><b></b><div class="track"><div class="bar"></div></div>'
-      row.firstChild.textContent = item.name
-      row.querySelector('b').textContent = item.probability == null ? '—' : (item.probability * 100).toFixed(1) + '%'
-      row.querySelector('.bar').style.width = (item.probability * 100) + '%'
-      el('ranking').append(row)
-    }
-    el('result').hidden = false
-  }
-
-  el('run').onclick = async () => {
-    controller = new AbortController()
-    busy(true)
-    el('cancel').hidden = false
-    el('result').hidden = true
-    const start = Date.now()
-    const seconds = () => ((Date.now() - start) / 1000).toFixed(1)
-    const update = () => statusLine.textContent = 'Checking model fingerprint · ' + seconds() + 's'
-    update()
-    const timer = setInterval(update, 250)
-    try {
-      const data = await request('detect?model=' + encodeURIComponent(model.value), {
-        method: 'POST', signal: controller.signal
-      })
-      statusLine.textContent = data.failed ? 'Check gateway authentication and Chat Completions support.' : ''
-      render(data, seconds())
-    } catch (error) {
-      statusLine.textContent = controller.signal.aborted ? 'Cancelled.' : error.message
-    } finally {
-      clearInterval(timer)
-      el('cancel').hidden = true
-      busy(false)
-    }
-  }
-  el('cancel').onclick = () => controller.abort()
-  el('refresh').onclick = refresh
-  provider.onchange = selectModels
-  model.onchange = () => { el('result').hidden = true }
-  refresh()
-</script>
+<script>/* script */</script>
 </html>

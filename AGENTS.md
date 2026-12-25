@@ -6,7 +6,8 @@ Check the upstream license and preserve required notices when adapting code.
 
 ## Development
 
-- Use English for identifiers, UI copy, comments, documentation, and commits.
+- Use English for identifiers, comments, documentation, and commits.
+- Default to Simplified Chinese in the UI and keep English translations in sync.
 - Keep changes focused. Prefer direct code and introduce abstractions only
   when they simplify existing behavior.
 - Use descriptive names. Comment only when a constraint or decision would

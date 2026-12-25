@@ -6,7 +6,7 @@
     "lmfpd-sdk": "0.4.0"
   },
   "name": "magprobe",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "main": "./dist/index.mjs",
   "keywords": [
