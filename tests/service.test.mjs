@@ -1,19 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { summarize } from '../src/detector.ts'
-import { service } from '../src/service.ts'
-
-async function listen(t, server) {
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(() => server.close())
-  return 'http://127.0.0.1:' + server.address().port
-}
+import { listen, startPlugin } from './fixtures.mjs'
 
 async function openPlugin(t, gateway) {
-  const url = await listen(t, service(gateway + '/v1', 'test'))
+  const url = await startPlugin(t, gateway)
   const html = await (await fetch(url)).text()
   const headers = { 'X-MagProbe': html.match(/'X-MagProbe': '([^']+)'/)[1] }
   const run = (id, signal) => fetch(url + '/detect?model=' + id, { method: 'POST', headers, signal })
@@ -63,14 +55,41 @@ test('gateway selection, access control and scoring', async t => {
   assert.deepEqual((await list.json()).models, ['demo/error', 'demo/test'])
   assert.equal((await run('unknown')).status, 400)
   const ranked = await readRound(await run('demo/test'))
+  assert.equal(ranked.model, 'demo/test')
   assert.equal(ranked.used, 3)
   assert.equal(ranked.status, 'Inconclusive')
   assert.deepEqual(ranked.candidates, [])
   assert.deepEqual(requests, Array(3).fill('demo/test'))
   const failure = await readRound(await run('demo/error'))
   assert.equal(failure.status, 'Request failed')
+  assert.deepEqual(failure.issues, ['auth', 'auth', 'auth'])
   assert.deepEqual(failure.candidates, [])
   assert.deepEqual(destinations, new Set([url, gateway]))
+})
+
+test('sample issues distinguish throttling, refusals and invalid replies without exposing response text', async t => {
+  let calls = 0
+  const gateway = await listen(t, createServer((req, res) => {
+    if (req.url === '/v1/models') {
+      res.end(JSON.stringify({ data: [{ id: 'demo' }] }))
+      return
+    }
+    calls++
+    if (calls === 1) {
+      res.writeHead(429).end('private response')
+      return
+    }
+    const message = calls === 2 ? { refusal: 'private refusal' } : { content: 'private reply' }
+    res.end(JSON.stringify({ choices: [{ message, finish_reason: 'stop' }] }))
+  }))
+  const { url, headers, run } = await openPlugin(t, gateway)
+  await (await fetch(url + '/models', { headers })).json()
+  const response = await run('demo')
+  assert.doesNotMatch(await response.clone().text(), /private/)
+  const result = await readRound(response)
+  assert.deepEqual(result.issues, ['rateLimit', 'refused', 'invalid'])
+  assert.equal(result.used, 0)
+  assert.notEqual(result.decision, 'scoring_error')
 })
 
 test('model listing and detection refuse gateway redirects', async t => {
@@ -141,4 +160,24 @@ test('partial results retain the ranking without confidence', () => {
   assert.equal(result.candidates[0].probability, null)
   assert.equal(result.used, 2)
   assert.equal(result.failed, 1)
+})
+
+test('a scoring error preserves valid samples and reports no prediction', () => {
+  const result = summarize({
+    analysis: null,
+    error: 'Scoring failed. Check that the reference bank and detector files are valid.',
+    samples: [{ state: 'complete' }, { state: 'truncated' }, { state: 'complete' }]
+  })
+  assert.equal(result.decision, 'scoring_error')
+  assert.equal(result.used, 3)
+  assert.deepEqual(result.issues, [null, null, null])
+  assert.deepEqual(result.candidates, [])
+})
+
+test('transport errors map to stable issue codes', () => {
+  const result = summarize({
+    analysis: null,
+    samples: ['Timed out after 120s', 'fetch failed', 'HTTP 500: unknown'].map(error => ({ state: 'failed', error }))
+  })
+  assert.deepEqual(result.issues, ['timeout', 'network', 'upstream'])
 })

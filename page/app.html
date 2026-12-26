@@ -30,12 +30,13 @@
     <button id="run" disabled></button>
   </section>
   <div popover id="menu">
-    <input type="search" id="search" autocomplete="off">
-    <div id="choices"></div>
+    <input type="search" id="search" autocomplete="off" role="combobox" aria-controls="choices" aria-autocomplete="list" aria-expanded="true">
+    <div id="choices" role="listbox"></div>
   </div>
   <p class="hint"><span data-t="cost"></span> <span id="route" data-t="route" hidden></span></p>
   <p id="message" role="status"></p>
   <section id="report" hidden>
+    <p id="target"></p>
     <details id="samples">
       <summary>
         <h2 id="heading"></h2>

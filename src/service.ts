@@ -1,13 +1,16 @@
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { detect } from './detector.ts'
 
 const asset = (name: string) => readFileSync(new URL('../page/' + name, import.meta.url), 'utf8')
 const page = asset('app.html').replace('/* styles */', asset('app.css')).replace('/* script */', asset('app.js'))
 
-export function service(baseUrl: string, key: string) {
+export function service(baseUrl: string, key: string, configDir: string) {
   const token = randomUUID()
+  const preference = join(configDir, 'language')
   let models = new Set<string>()
   let active = false
   return createServer(async (req, res) => {
@@ -19,7 +22,9 @@ export function service(baseUrl: string, key: string) {
     res.setHeader('Cache-Control', 'no-store')
     if (req.method === 'GET' && url.pathname === '/') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8')
-      res.end(page.replace('MAGPROBE_TOKEN', token))
+      const language = await readFile(preference, 'utf8').catch(() => null)
+      const html = page.replace('MAGPROBE_TOKEN', token)
+      res.end(language === 'en' ? html.replace('lang="zh-CN"', 'lang="en"') : html)
       return
     }
     res.setHeader('Access-Control-Allow-Origin', 'null')
@@ -33,6 +38,21 @@ export function service(baseUrl: string, key: string) {
       return
     }
     res.setHeader('Content-Type', 'application/json')
+    if (req.method === 'POST' && url.pathname === '/language') {
+      const language = url.searchParams.get('value')
+      if (language !== 'zh-CN' && language !== 'en') {
+        res.writeHead(400).end()
+        return
+      }
+      try {
+        await mkdir(configDir, { recursive: true })
+        await writeFile(preference, language)
+        res.writeHead(204).end()
+      } catch {
+        res.writeHead(500).end()
+      }
+      return
+    }
     if (req.method === 'GET' && url.pathname === '/models') {
       try {
         const response = await fetch(baseUrl + '/models', {
@@ -73,7 +93,7 @@ export function service(baseUrl: string, key: string) {
         states[index] = state
         res.write(JSON.stringify({ states }) + '\n')
       })
-      res.end(JSON.stringify({ result }) + '\n')
+      res.end(JSON.stringify({ result: { model, ...result } }) + '\n')
     } catch {
       res.end(JSON.stringify({ error: 'Detection failed' }) + '\n')
     } finally {

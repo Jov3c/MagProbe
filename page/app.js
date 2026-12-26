@@ -11,6 +11,8 @@ const copy = {
   truncated: ['回复截断', 'Truncated'], failed: ['请求失败', 'Request failed'],
   complete: ['已完成', 'Complete'], cancelled: ['已取消', 'Cancelled'],
   valid: ['有效样本', 'Valid samples'], finished: ['已处理', 'Processed'],
+  target: ['检测模型', 'Requested model'],
+  unsaved: ['当前语言仅在本页生效。', 'The language change applies only to this page.'],
   closest: ['最接近的模型', 'Closest match'], confidence: ['置信度', 'Confidence'],
   loading: ['正在获取模型…', 'Loading models…'],
   empty: ['请先在 Magpie 中配置供应商，再刷新模型。', 'Configure a provider in Magpie and refresh.'],
@@ -18,7 +20,13 @@ const copy = {
   error: ['检测中断，请检查网关和本地指纹库。', 'Check the gateway connection and local reference bank.'],
   busy: ['已有检测正在进行，请稍后重试。', 'A detection is already running. Try again later.'],
   unavailable: ['暂时无法判断', 'Inconclusive'],
-  check: ['请检查网关认证和模型的 Chat Completions 支持。', 'Check gateway access and Chat Completions support.'],
+  auth: ['认证或权限不足', 'Access denied'], rateLimit: ['请求受限', 'Rate limited'],
+  timeout: ['请求超时', 'Timed out'], refused: ['模型拒绝回答', 'Model refused'],
+  invalid: ['回复格式或数量不符', 'Invalid sample'], network: ['无法连接网关', 'Gateway unreachable'],
+  upstream: ['上游服务错误', 'Upstream error'],
+  check: ['未获得有效样本，请查看各次采样的失败原因。', 'No valid samples. Review the error for each request.'],
+  scoring: ['采样已完成，但本地评分失败。请检查指纹库是否完整。', 'Sampling finished, but local scoring failed. Check the reference bank.'],
+  uncalibrated: ['本次排名没有可用的校准数据，无法显示置信度。', 'Calibration is unavailable for this ranking.'],
   notModel: ['回复与指纹库中的模型特征差异较大，无法可靠排名。', 'Replies differ too much from the reference bank for a reliable ranking.'],
   insufficient: ['有效样本不足，请检查采样状态后重试。', 'Insufficient samples. Review the sample status and try again.'],
   partial: ['仅供参考。需要 3 份有效样本才能计算置信度。', 'Preliminary ranking. Confidence requires three valid samples.'],
@@ -34,7 +42,9 @@ const menu = $('menu'), search = $('search'), choices = $('choices')
 const group = id => id.includes('/') ? id.split('/')[0] : 'Gateway'
 const nameOf = id => id.slice(id.indexOf('/') + 1) || id
 const root = document.documentElement
-root.style.colorScheme = new URLSearchParams(location.search).get('theme') || 'light dark'
+$('language').value = root.lang
+const params = new URLSearchParams(location.search)
+root.style.colorScheme = params.get('theme') || 'light dark'
 if (location.hash) {
   const tokens = JSON.parse(decodeURIComponent(location.hash.slice(1)))
   for (const name of ['bg','card','fg','muted','line','accent','accent-fg','green','amber','font']) {
@@ -54,7 +64,7 @@ function showSteps() {
     row.className = 'step ' + state
     row.textContent = t('sample') + ' ' + (index + 1)
     const status = document.createElement('span')
-    status.textContent = t(state)
+    status.textContent = t(result?.issues?.[index] || state)
     row.append(status)
     return row
   }))
@@ -64,17 +74,21 @@ function showResult() {
   const { candidates, decision, failed } = result
   const top = candidates[0]
   const scored = top?.probability != null
-  $('caption').textContent = top ? [t('closest'), top.family].filter(Boolean).join(' · ') : model.value
+  $('caption').textContent = top ? [t('closest'), top.family].filter(Boolean).join(' · ') : t('result')
   $('top').textContent = top?.name || t(failed === 3 ? 'failed' : 'unavailable')
   $('score').hidden = !scored
   $('percent').textContent = scored ? percent(top.probability) : ''
   const notice = $('notice')
   const low = scored && top.probability < 0.75
   notice.classList.toggle('warn', !scored || low)
-  if (!top) {
+  if (decision === 'scoring_error') {
+    notice.textContent = t('scoring')
+  } else if (!top) {
     notice.textContent = t(failed === 3 ? 'check' : decision === 'not_model' ? 'notModel' : 'insufficient')
+  } else if (!scored) {
+    notice.textContent = t(decision === 'partial' ? 'partial' : 'uncalibrated')
   } else {
-    notice.textContent = scored ? (low ? t('low') + ' ' : '') + t('note') : t('partial')
+    notice.textContent = (low ? t('low') + ' ' : '') + t('note')
   }
   $('more').hidden = candidates.length <= 8
   $('more').setAttribute('aria-expanded', String(expanded))
@@ -113,6 +127,7 @@ function render() {
   $('refresh').disabled = !!controller || message === 'loading'
   provider.disabled = model.disabled = $('refresh').disabled || !models.length
   $('report').hidden = !controller && !result
+  $('target').textContent = t('target') + ' · ' + (result?.model || model.value)
   $('heading').textContent = t(controller ? 'samples' : 'result')
   $('results').hidden = !result
   if (states.length) showSteps()
@@ -120,6 +135,7 @@ function render() {
 }
 
 function choose(id) {
+  closeMenu()
   if (model.value !== id) {
     model.value = id
     states = []
@@ -130,6 +146,7 @@ function choose(id) {
 }
 
 async function refresh() {
+  closeMenu()
   message = 'loading'
   render()
   try {
@@ -147,20 +164,24 @@ async function refresh() {
   }
 }
 
-async function detect(signal) {
-  const response = await fetch('detect?model=' + encodeURIComponent(model.value), { method: 'POST', headers, signal })
+async function detect(id, signal) {
+  const decoder = new TextDecoder()
+  const response = await fetch('detect?model=' + encodeURIComponent(id), { method: 'POST', headers, signal })
   if (!response.ok) throw Error(response.status === 409 ? 'busy' : 'error')
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  const reader = response.body.getReader()
   let buffer = ''
   while (true) {
     const { value, done } = await reader.read()
     if (done) throw Error('Missing detection result')
-    const lines = (buffer + value).split('\n')
+    const lines = (buffer + decoder.decode(value, { stream: true })).split('\n')
     buffer = lines.pop()
     for (const line of lines) {
       const update = JSON.parse(line)
       if (update.error) throw Error(update.error)
-      if (update.result) return update.result
+      if (update.result) {
+        if (update.result.model !== id) throw Error('Unexpected model')
+        return update.result
+      }
       states = update.states
       showSteps()
     }
@@ -169,6 +190,9 @@ async function detect(signal) {
 
 $('run').onclick = async () => {
   if (controller) return controller.abort()
+  closeMenu()
+  const id = model.value
+  if (!models.includes(id) || group(id) !== provider.value) return
   controller = new AbortController()
   const start = Date.now()
   function elapsed() {
@@ -183,11 +207,14 @@ $('run').onclick = async () => {
   elapsed()
   const timer = setInterval(elapsed, 1000)
   try {
-    result = await detect(controller.signal)
+    const round = await detect(id, controller.signal)
+    if (controller.signal.aborted || model.value !== id) return
+    result = round
     states = result.states
-    $('samples').open = result.used < 3
+    $('samples').open = result.used < 3 || result.failed > 0
   } catch (error) {
     message = controller.signal.aborted ? 'cancelled' : error.message === 'busy' ? 'busy' : 'error'
+    controller.abort()
     states = []
   } finally {
     clearInterval(timer)
@@ -197,22 +224,39 @@ $('run').onclick = async () => {
   }
 }
 
+function closeMenu() {
+  menu.hidePopover?.()
+  choices.replaceChildren()
+}
+
 function filterModels() {
   const query = search.value.trim().toLowerCase()
   const matches = models.filter(id => group(id) === provider.value && id.toLowerCase().includes(query))
-  choices.replaceChildren(...matches.map(id => {
+  choices.replaceChildren(...matches.map((id, index) => {
     const option = document.createElement('button')
+    option.id = 'choice-' + index
+    option.setAttribute('role', 'option')
     option.textContent = nameOf(id)
     option.title = id
-    option.setAttribute('aria-pressed', String(model.value === id))
+    option.setAttribute('aria-selected', String(model.value === id))
     option.onclick = () => {
-      menu.hidePopover()
+      if (model.disabled || !models.includes(id) || group(id) !== provider.value) return
       choose(id)
       model.focus()
     }
     return option
   }))
   if (!matches.length) choices.textContent = t('noMatches')
+  highlight(choices.querySelector('[aria-selected=true]') || choices.firstElementChild)
+}
+
+function highlight(option) {
+  choices.querySelector('[aria-current]')?.removeAttribute('aria-current')
+  search.removeAttribute('aria-activedescendant')
+  if (!option) return
+  option.setAttribute('aria-current', 'true')
+  search.setAttribute('aria-activedescendant', option.id)
+  option.scrollIntoView({ block: 'nearest' })
 }
 
 function placeMenu() {
@@ -231,24 +275,36 @@ function placeMenu() {
 menu.ontoggle = () => {
   if (!menu.matches(':popover-open')) return
   search.value = ''
-  filterModels()
   placeMenu()
+  filterModels()
   search.focus()
 }
 search.oninput = filterModels
 menu.onkeydown = event => {
   if (event.isComposing) return
-  const current = document.activeElement
-  if (event.key === 'Enter' && current === search) choices.querySelector('button')?.click()
+  const current = choices.querySelector('[aria-current]')
+  if (event.key === 'Enter' && event.target === search) current?.click()
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
-    if (event.key === 'ArrowDown') (current === search ? choices.firstElementChild : current.nextElementSibling)?.focus()
-    else (current.previousElementSibling || search).focus()
+    const next = event.key === 'ArrowDown' ? current?.nextElementSibling : current?.previousElementSibling
+    if (next) highlight(next)
+    search.focus()
   }
 }
 window.onresize = placeMenu
 window.onscroll = placeMenu
-$('language').onchange = render
+$('language').onchange = async () => {
+  render()
+  $('language').disabled = true
+  try {
+    const response = await fetch('language?value=' + root.lang, { method: 'POST', headers })
+    if (!response.ok) throw Error('Preference unavailable')
+  } catch {
+    $('message').textContent = t('unsaved')
+  } finally {
+    $('language').disabled = false
+  }
+}
 $('more').onclick = () => { expanded = !expanded; showResult() }
 $('refresh').onclick = refresh
 provider.onchange = () => choose(models.find(id => group(id) === provider.value))
