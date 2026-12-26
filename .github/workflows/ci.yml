@@ -27,6 +27,12 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Verify the GitHub install matches the build
+        run: |
+          git ls-files --error-unmatch dist/index.mjs dist/data/unified_bank.json dist/data/shared_detector.bin
+          git diff --exit-code --stat HEAD -- dist/
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:browser
       - run: npm run stage
       - uses: actions/upload-artifact@v4
         with:

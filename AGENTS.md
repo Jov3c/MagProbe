@@ -38,5 +38,6 @@ Examples:
 
 ## Continuous integration
 
-Follow [.github/CI.md](.github/CI.md). Run `npm run check` before committing
-and verify packaging changes with `npm run stage` in a clean checkout.
+Follow [.github/CI.md](.github/CI.md). Run `npm run check` and `npm run test:browser`
+before committing. Include regenerated runtime files in `dist/` and verify
+packaging changes with `npm run stage` in a clean checkout.

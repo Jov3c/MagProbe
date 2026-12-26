@@ -6,13 +6,21 @@ fingerprints with the [Dubias](https://github.com/Ikaleio/dubias) reference bank
 ## Install
 
 Extract the release ZIP and add the folder containing package.json as a local
-plugin in Magpie. Enable it and open **Plugins → MagProbe**. When installing
-from source, build first and keep the dist directory alongside page.
+plugin in Magpie. Enable it and open **Plugins → MagProbe**. A checkout
+already includes the runtime in `dist/`. Keep it alongside `page/`.
+
+When the repository is accessible to Magpie, install the default branch with
+`magpie plugin add github:Jov3c/MagProbe`. If the installer cannot access
+the private repository, use the extracted ZIP.
 
 Select a provider and model, then choose **开始检测** (Run detection). The
 language selector switches between Simplified Chinese and English. Each round sends
 three sequential Chat Completions requests through the local gateway. Normal
 provider charges apply. Cancellation cannot undo requests already sent.
+
+Changing language saves only `zh-CN` or `en` in `magprobe/language` under the
+host user's configuration directory (XDG_CONFIG_HOME, APPDATA or ~/.config).
+All windows using that host profile share the preference.
 
 The provider selector groups gateway model IDs by their first path segment.
 Unqualified IDs appear under Gateway. Choose a provider-specific ID when
@@ -23,6 +31,9 @@ testing one endpoint. Routing groups can send samples to different backends.
 Three valid responses can produce a calibrated ranking. The first eight
 candidates are visible by default. Partial results show ranks without
 probabilities. Expand the result header to inspect individual samples.
+The report names the exact gateway ID requested. Authentication, throttling,
+timeouts, refusals, invalid responses and local scoring errors are displayed
+separately. Raw gateway errors and replies stay out of the UI.
 Refreshing the list keeps the latest result if the model ID is unchanged.
 Probabilities are relative to the reference bank. An unknown model can
 resemble a listed one. Inconclusive results and request failures provide
@@ -53,6 +64,8 @@ Use Node.js 24 and npm. See [CI guidelines](https://github.com/Jov3c/MagProbe/bl
 ```sh
 npm ci
 npm run check
+npx playwright install chromium
+npm run test:browser
 npm start
 ```
 

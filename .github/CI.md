@@ -11,7 +11,9 @@ Use Node.js 24 in a clean checkout.
 1. Run `npm ci --ignore-scripts` with the committed lockfile.
 2. Run `npm run check` for type checking, bundling, reference bank verification,
    UI syntax checks and tests.
-3. Run `npm run stage` to create and smoke-test a fresh release directory.
+3. Run `npx playwright install chromium` once, then `npm run test:browser`.
+   Set `PLAYWRIGHT_CHANNEL=msedge` to use an installed Edge instead.
+4. Run `npm run stage` to create and smoke-test a fresh release directory.
    Move any previous release directory aside before staging again.
 
 ## Review rules
@@ -24,6 +26,10 @@ Use Node.js 24 in a clean checkout.
   and plugin permissions. Document changes in the installation notes.
 - Update the pinned lmfpd-data version and lockfile to refresh fingerprints.
   Verify SDK compatibility and review upstream license changes.
+- Commit the rebuilt entry and bank in `dist/` with their source changes.
+  CI rejects missing or stale files. Magpie's GitHub installer skips build scripts.
+- Run browser regressions against synthetic models. Cover provider changes,
+  model identity, interrupted streams and uncalibrated rankings.
 
 ## Distribution
 

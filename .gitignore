@@ -4,6 +4,11 @@
 .DS_Store
 Thumbs.db
 node_modules/
-dist/
+dist/*
+!dist/index.mjs
+!dist/data/
+dist/data/*
+!dist/data/shared_detector.bin
+!dist/data/unified_bank.json
 *.tgz
 release/
