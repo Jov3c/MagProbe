@@ -4,10 +4,11 @@
     "esbuild": "^0.28.2",
     "lmfpd-data": "0.0.1797940686959",
     "lmfpd-sdk": "0.4.0",
+    "playwright": "1.66.1",
     "typescript": "^7.1.2"
   },
   "name": "magprobe",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "main": "./dist/index.mjs",
   "keywords": [
@@ -38,7 +39,8 @@
     "test": "node --test tests/*.test.mjs",
     "prepack": "npm run build",
     "check": "npm run build && node --check page/app.js && node --check page/boot.js && npm test",
-    "stage": "node scripts/package.mjs"
+    "stage": "node scripts/package.mjs",
+    "test:browser": "node --test tests/browser/*.test.mjs"
   },
   "description": "Compare model fingerprints in Magpie with the Dubias reference bank to spot potential model substitutions."
 }
