@@ -272,12 +272,15 @@ function placeMenu() {
   menu.style.bottom = above ? innerHeight - rect.top + 4 + 'px' : 'auto'
 }
 
+menu.onbeforetoggle = event => {
+  if (event.newState !== 'open') return
+  search.value = ''
+  filterModels()
+}
 menu.ontoggle = () => {
   if (!menu.matches(':popover-open')) return
-  search.value = ''
   placeMenu()
-  filterModels()
-  search.focus()
+  choices.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
 }
 search.oninput = filterModels
 menu.onkeydown = event => {
