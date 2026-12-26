@@ -35,5 +35,6 @@ Use Node.js 24 in a clean checkout.
 
 The verify job uploads a ZIP from the explicit file list in scripts/package.mjs
 for 14 days. It includes the compiled entry, page, reference bank, runtime
-manifest, README and notices. Download and extract the artifact before
+manifest, both READMEs, previews, MIT license and third-party notices.
+Download and extract the artifact before
 selecting its folder in Magpie. CI does not publish releases or npm packages.

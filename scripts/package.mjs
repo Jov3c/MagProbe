@@ -5,7 +5,8 @@ const { devDependencies, scripts, ...manifest } = JSON.parse(readFileSync('packa
 const files = [
   'dist/index.mjs', 'dist/data/shared_detector.bin', 'dist/data/unified_bank.json',
   'page/index.html', 'page/boot.js', 'page/app.html', 'page/app.css', 'page/app.js',
-  'README.md', 'THIRD_PARTY_NOTICES'
+  'README.md', 'README.en.md', 'docs/preview.zh-CN.png', 'docs/preview.en.png',
+  'LICENSE', 'THIRD_PARTY_NOTICES'
 ]
 mkdirSync('release')
 for (const file of files) {

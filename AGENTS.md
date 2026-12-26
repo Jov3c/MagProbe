@@ -6,7 +6,9 @@ Check the upstream license and preserve required notices when adapting code.
 
 ## Development
 
-- Use English for identifiers, comments, documentation, and commits.
+- Use English for identifiers, comments, developer documentation, and commits.
+- Keep the Chinese README.md and English README.en.md in sync. Preserve the
+  upstream MIT license and include third-party notices in every package.
 - Default to Simplified Chinese in the UI and keep English translations in sync.
 - Keep changes focused. Prefer direct code and introduce abstractions only
   when they simplify existing behavior.
