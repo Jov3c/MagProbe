@@ -61,6 +61,18 @@ test('keyboard provider changes discard the previous model options', async t => 
   assert.deepEqual(await choices.allTextContents(), ['gamma'])
 })
 
+test('the sandboxed plugin focuses the search field when the model picker opens', async t => {
+  const page = await open(t)
+  await page.setContent(`<iframe sandbox="allow-scripts" width="600" height="460" src="${page.url()}"></iframe>`)
+  const frame = page.frameLocator('iframe')
+  await frame.locator('#model').click()
+  await frame.locator('#search:focus').waitFor()
+  await page.keyboard.type('beta')
+  await page.keyboard.press('Enter')
+  assert.equal(await frame.locator('#selected').innerText(), 'beta')
+  assert.equal(await frame.locator('#menu').isVisible(), false)
+})
+
 test('keyboard run locks the requested model and streams without TextDecoderStream', { timeout: 10000 }, async t => {
   const calls = []
   const first = Promise.withResolvers()
@@ -84,6 +96,8 @@ test('keyboard run locks the requested model and streams without TextDecoderStre
   await page.waitForSelector('#results')
   assert.deepEqual(calls, Array(3).fill('demo/alpha'))
   assert.match(await page.innerText('#target'), /demo\/alpha/)
+  assert.match(await page.innerText('#notice'), /限流/)
+  assert.equal(await page.isVisible('#candidates'), false)
   assert.equal(await page.isEnabled('#model'), true)
 })
 
@@ -142,4 +156,93 @@ test('partial and uncalibrated rankings differ and results for another model are
   await page.click('#run')
   await page.waitForSelector('#message.error')
   assert.equal(await page.isVisible('#results'), false)
+})
+
+async function selectModel(page, name) {
+  await page.click('#model')
+  await page.fill('#search', name)
+  await page.press('#search', 'Enter')
+  assert.equal(await page.innerText('#selected'), name)
+}
+
+test('returning to a model restores its ranked report without another detection', async t => {
+  const page = await open(t)
+  const result = {
+    model: 'demo/alpha', decision: 'scored', used: 3, failed: 0,
+    states: Array(3).fill('complete'), issues: Array(3).fill(null),
+    candidates: [
+      { name: 'Alpha', family: 'Test', probability: 0.85 },
+      { name: 'Beta', family: 'Test', probability: 0.15 }
+    ]
+  }
+  let runs = 0
+  await page.route('**/detect?*', route => {
+    runs++
+    return route.fulfill({ contentType: 'application/x-ndjson', body: JSON.stringify({ result }) + '\n' })
+  })
+  await page.click('#run')
+  await page.waitForSelector('#checked')
+  const checked = await page.innerText('#checked')
+  assert.ok(checked)
+  assert.equal(await page.isVisible('#score'), true)
+  assert.equal(await page.innerText('#percent'), '85.0%')
+  assert.deepEqual(await page.locator('#ranking li b').allTextContents(), ['Alpha', 'Beta'])
+
+  await selectModel(page, 'beta')
+  assert.equal(await page.isVisible('#results'), false)
+  await selectModel(page, 'alpha')
+  assert.equal(await page.isVisible('#results'), true)
+  assert.equal(await page.innerText('#top'), 'Alpha')
+  assert.equal(await page.innerText('#checked'), checked)
+  assert.equal(runs, 1)
+})
+
+test('refreshing after the selected model disappears requires an explicit choice', async t => {
+  const page = await open(t)
+  await page.route('**/models', route => route.fulfill({ json: { models: ['demo/beta'] } }))
+  for (let i = 0; i < 2; i++) {
+    await page.click('#refresh')
+    await page.waitForSelector('#refresh:enabled')
+    assert.equal(await page.isDisabled('#run'), true)
+    assert.equal(await page.locator('#model').evaluate(button => button.value), '')
+  }
+  await selectModel(page, 'beta')
+  assert.equal(await page.isEnabled('#run'), true)
+  assert.match(await page.innerText('#target'), /demo\/beta/)
+})
+
+test('a cancelled retry labels the previous report and stops further sampling', { timeout: 10000 }, async t => {
+  let calls = 0
+  const pending = Promise.withResolvers()
+  const closed = Promise.withResolvers()
+  const page = await open(t, (_, res) => {
+    if (++calls <= 3) return res.writeHead(401).end('{}')
+    res.once('close', closed.resolve)
+    pending.resolve()
+  })
+  await page.click('#run')
+  await page.waitForSelector('#results')
+  assert.match(await page.innerText('#notice'), /访问权限/)
+  const previous = await page.innerText('#checked')
+  await page.click('#run')
+  await pending.promise
+  assert.equal(await page.isVisible('#results'), false)
+  await page.click('#run')
+  await page.waitForSelector('#results')
+  assert.match(await page.innerText('#message'), /上次结果/)
+  assert.equal(await page.innerText('#checked'), previous)
+  await closed.promise
+  assert.equal(calls, 4)
+})
+
+test('a failed refresh disables stale models until the gateway recovers', async t => {
+  const page = await open(t)
+  await page.route('**/models', route => route.fulfill({ json: { error: 'offline' } }), { times: 1 })
+  await page.click('#refresh')
+  await page.waitForSelector('#message.error')
+  assert.equal(await page.isDisabled('#run'), true)
+  assert.equal(await page.isDisabled('#model'), true)
+  await page.click('#refresh')
+  await page.waitForSelector('#run:enabled')
+  assert.match(await page.innerText('#target'), /demo\/alpha/)
 })

@@ -3,18 +3,26 @@ const copy = {
   refresh: ['刷新模型', 'Refresh models'],
   provider: ['供应商', 'Provider'], model: ['模型', 'Model'],
   search: ['搜索模型', 'Search models'], noMatches: ['没有匹配的模型', 'No matching models'],
-  cost: ['每次检测发送 3 次请求，可能产生费用。', 'Each run sends 3 requests. Charges may apply.'],
+  pick: ['请选择模型', 'Select a model'], seen: ['已检测', 'Checked'],
+  noProvider: ['暂无供应商', 'No providers'],
+  cost: ['每次检测发送 3 次请求，可能产生费用', '3 requests per run. Charges may apply.'],
+  ready: ['准备就绪', 'Ready to run'],
+  intro: ['开始检测后，这里会显示采样进度和候选模型排名。', 'Start a check to see sample progress and model rankings here.'],
   route: ['路由组可能使用不同供应商。', 'Routing groups may use different providers.'],
   run: ['开始检测', 'Run detection'], retry: ['重新检测', 'Run again'], cancel: ['取消检测', 'Cancel'],
   samples: ['正在采样', 'Sampling'], sample: ['样本', 'Sample'], result: ['检测结果', 'Results'],
   queued: ['等待中', 'Queued'], waiting: ['请求中', 'Requesting'], streaming: ['接收中', 'Receiving'],
   truncated: ['回复截断', 'Truncated'], failed: ['请求失败', 'Request failed'],
   complete: ['已完成', 'Complete'], cancelled: ['已取消', 'Cancelled'],
+  stopped: ['检测已取消，已发出的请求仍可能计费。', 'Check cancelled. Requests already sent may incur charges.'],
+  retained: ['已取消本次检测，下方显示上次结果。', 'Check cancelled. The previous result is shown below.'],
   valid: ['有效样本', 'Valid samples'], finished: ['已处理', 'Processed'],
-  target: ['检测模型', 'Requested model'],
+  target: ['检测目标', 'Target'], checked: ['检测于', 'Checked at'],
+  details: ['采样明细', 'Samples'], candidate: ['候选模型', 'Candidate'], family: ['模型系列', 'Family'],
   unsaved: ['当前语言仅在本页生效。', 'The language change applies only to this page.'],
   closest: ['最接近的模型', 'Closest match'], confidence: ['置信度', 'Confidence'],
   loading: ['正在获取模型…', 'Loading models…'],
+  removed: ['原模型已不可用，请重新选择模型。', 'The previous model is unavailable. Select another model.'],
   empty: ['请先在 Magpie 中配置供应商，再刷新模型。', 'Configure a provider in Magpie and refresh.'],
   gateway: ['无法获取模型，请检查网关后刷新。', 'Check the gateway connection and refresh.'],
   error: ['检测中断，请检查网关和本地指纹库。', 'Check the gateway connection and local reference bank.'],
@@ -24,7 +32,11 @@ const copy = {
   timeout: ['请求超时', 'Timed out'], refused: ['模型拒绝回答', 'Model refused'],
   invalid: ['回复格式或数量不符', 'Invalid sample'], network: ['无法连接网关', 'Gateway unreachable'],
   upstream: ['上游服务错误', 'Upstream error'],
-  check: ['未获得有效样本，请查看各次采样的失败原因。', 'No valid samples. Review the error for each request.'],
+  check: ['未获得有效样本，请查看采样明细。', 'No valid samples. Review the error for each request.'],
+  checkAuth: ['请在 Magpie 中检查网关凭据和该模型的访问权限。', 'Check the gateway credentials and model permissions in Magpie.'],
+  checkRate: ['请求受到限流，请稍后重试或检查供应商的用量限制。', 'Wait before retrying or check the provider’s rate limits.'],
+  checkTimeout: ['请求均已超时，请检查供应商连接后重试。', 'All requests timed out. Check the provider connection and retry.'],
+  checkNetwork: ['请确认 Magpie 网关正在运行，再刷新模型。', 'Make sure the Magpie gateway is running, then refresh the models.'],
   scoring: ['采样已完成，但本地评分失败。请检查指纹库是否完整。', 'Sampling finished, but local scoring failed. Check the reference bank.'],
   uncalibrated: ['本次排名没有可用的校准数据，无法显示置信度。', 'Calibration is unavailable for this ranking.'],
   notModel: ['回复与指纹库中的模型特征差异较大，无法可靠排名。', 'Replies differ too much from the reference bank for a reliable ranking.'],
@@ -52,7 +64,8 @@ if (location.hash) {
   }
 }
 
-let models = [], states = [], result, controller, message, expanded
+const reports = new Map()
+let models = [], states = [], result, controller, message, expanded, firstLoad = true
 const percent = value => (value * 100).toFixed(1) + '%'
 const headers = { 'X-MagProbe': 'MAGPROBE_TOKEN' }
 
@@ -70,34 +83,48 @@ function showSteps() {
   }))
 }
 
+function failureHint(issues) {
+  const hints = { auth: 'checkAuth', rateLimit: 'checkRate', timeout: 'checkTimeout', network: 'checkNetwork' }
+  if (new Set(issues).size !== 1) return 'check'
+  return hints[issues[0]] || 'check'
+}
+
 function showResult() {
-  const { candidates, decision, failed } = result
+  const { candidates, decision, failed, checkedAt, duration } = result
   const top = candidates[0]
   const scored = top?.probability != null
-  $('caption').textContent = top ? [t('closest'), top.family].filter(Boolean).join(' · ') : t('result')
+  document.querySelector('time').textContent = duration
+  $('checked').textContent = t('checked') + ' ' + checkedAt.toLocaleTimeString(root.lang, { hour12: false })
+  $('caption').hidden = !top
+  $('caption').textContent = [t('closest'), top?.family].filter(Boolean).join(' · ')
   $('top').textContent = top?.name || t(failed === 3 ? 'failed' : 'unavailable')
   $('score').hidden = !scored
+  if (scored) $('arc').style.strokeDasharray = top.probability * 100 + ' 100'
   $('percent').textContent = scored ? percent(top.probability) : ''
   const notice = $('notice')
   const low = scored && top.probability < 0.75
   notice.classList.toggle('warn', !scored || low)
   if (decision === 'scoring_error') {
     notice.textContent = t('scoring')
+  } else if (failed === 3) {
+    notice.textContent = t(failureHint(result.issues))
   } else if (!top) {
-    notice.textContent = t(failed === 3 ? 'check' : decision === 'not_model' ? 'notModel' : 'insufficient')
+    notice.textContent = t(decision === 'not_model' ? 'notModel' : 'insufficient')
   } else if (!scored) {
     notice.textContent = t(decision === 'partial' ? 'partial' : 'uncalibrated')
   } else {
     notice.textContent = (low ? t('low') + ' ' : '') + t('note')
   }
+  $('candidates').hidden = !top
+  $('candidates').classList.toggle('partial', !scored)
   $('more').hidden = candidates.length <= 8
   $('more').setAttribute('aria-expanded', String(expanded))
   $('more').textContent = expanded ? t('less') : t('more') + ' (' + candidates.length + ')'
   const list = $('ranking')
-  list.classList.toggle('partial', !scored)
-  list.replaceChildren(...candidates.slice(1, expanded ? candidates.length : 8).map((item, index) => {
+  if (!expanded) list.scrollTop = 0
+  list.replaceChildren(...candidates.slice(0, expanded ? candidates.length : 8).map((item, index) => {
     const row = document.createElement('li')
-    row.innerHTML = (index + 2) + '<b></b><span></span>'
+    row.innerHTML = (index + 1) + '<b></b><span></span>'
     row.querySelector('b').textContent = item.name
     row.querySelector('span').textContent = item.family
     if (scored) {
@@ -114,34 +141,49 @@ function render() {
   document.querySelectorAll('[data-t]').forEach(node => node.textContent = t(node.dataset.t))
   $('refresh').title = t('refresh')
   $('refresh').setAttribute('aria-label', t('refresh'))
-  $('message').textContent = message ? t(message) : ''
-  $('message').classList.toggle('error', ['gateway','error','busy'].includes(message))
-  $('route').hidden = provider.value !== 'group'
-  $('run').textContent = t(controller ? 'cancel' : result ? 'retry' : 'run')
+  const loading = message === 'loading'
+  $('refresh').setAttribute('aria-busy', String(loading))
+  $('message').textContent = message && !loading ? t(message) : ''
+  $('message').classList.toggle('error', ['gateway','error','busy','removed'].includes(message))
+  $('route').hidden = provider.value !== 'group' || !model.value
+  document.querySelector('#run span').textContent = t(controller ? 'cancel' : result ? 'retry' : 'run')
   $('run').classList.toggle('running', !!controller)
-  $('run').disabled = !model.value || message === 'loading'
-  $('selected').textContent = nameOf(model.value) || '—'
+  const unavailable = loading || message === 'gateway'
+  $('run').disabled = !model.value || unavailable
+  if (!models.length) {
+    const label = loading ? t('loading') : message === 'empty' ? t('noProvider') : '—'
+    provider.replaceChildren(new Option(label, ''))
+  }
+  $('selected').textContent = nameOf(model.value) || t('pick')
   model.title = model.value
   search.placeholder = t('search')
   search.setAttribute('aria-label', t('search'))
-  $('refresh').disabled = !!controller || message === 'loading'
-  provider.disabled = model.disabled = $('refresh').disabled || !models.length
+  $('refresh').disabled = !!controller || loading
+  provider.disabled = model.disabled = !!controller || unavailable || !models.length
   $('report').hidden = !controller && !result
-  $('target').textContent = t('target') + ' · ' + (result?.model || model.value)
+  $('idle').hidden = !model.value || (!!message && !loading) || !$('report').hidden
+  $('context').hidden = !model.value
+  $('target').textContent = model.value ? t('target') + ' · ' + model.value : ''
   $('heading').textContent = t(controller ? 'samples' : 'result')
   $('results').hidden = !result
   if (states.length) showSteps()
   if (result) showResult()
 }
 
+function displayReport(report) {
+  result = report
+  states = report?.states || []
+  expanded = false
+  $('samples').open = !!report && (report.used < 3 || report.failed > 0)
+}
+
 function choose(id) {
   closeMenu()
-  if (model.value !== id) {
+  if (model.value !== id || !result) {
     model.value = id
-    states = []
-    result = null
+    displayReport(reports.get(id))
   }
-  message = models.length ? null : 'empty'
+  message = id ? null : models.length ? 'removed' : 'empty'
   render()
 }
 
@@ -153,10 +195,17 @@ async function refresh() {
     const response = await fetch('models', { headers })
     const data = await response.json()
     if (!response.ok || data.error) throw Error('Gateway unavailable')
+    const previousProvider = provider.value
     models = data.models
-    provider.replaceChildren(...Array.from(new Set(models.map(group)), name => new Option(name)))
-    const id = models.includes(model.value) ? model.value : models[0] || ''
-    if (id) provider.value = group(id)
+    for (const id of reports.keys()) {
+      if (!models.includes(id)) reports.delete(id)
+    }
+    const providers = new Set(models.map(group))
+    provider.replaceChildren(...Array.from(providers, name => new Option(name)))
+    if (providers.has(previousProvider)) provider.value = previousProvider
+    const preferred = firstLoad ? models[0] : model.value
+    const id = models.includes(preferred) ? preferred : ''
+    if (id) firstLoad = false
     choose(id)
   } catch {
     message = 'gateway'
@@ -195,10 +244,11 @@ $('run').onclick = async () => {
   if (!models.includes(id) || group(id) !== provider.value) return
   controller = new AbortController()
   const start = Date.now()
-  function elapsed() {
+  function duration() {
     const seconds = Math.floor((Date.now() - start) / 1000)
-    document.querySelector('time').textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
   }
+  const elapsed = () => { document.querySelector('time').textContent = duration() }
   message = result = null
   expanded = false
   states = ['queued','queued','queued']
@@ -209,16 +259,20 @@ $('run').onclick = async () => {
   try {
     const round = await detect(id, controller.signal)
     if (controller.signal.aborted || model.value !== id) return
-    result = round
-    states = result.states
-    $('samples').open = result.used < 3 || result.failed > 0
+    const report = { ...round, duration: duration(), checkedAt: new Date() }
+    reports.set(id, report)
+    displayReport(report)
   } catch (error) {
-    message = controller.signal.aborted ? 'cancelled' : error.message === 'busy' ? 'busy' : 'error'
+    if (controller.signal.aborted) {
+      displayReport(reports.get(id))
+      message = result ? 'retained' : 'stopped'
+    } else {
+      displayReport(null)
+      message = error.message === 'busy' ? 'busy' : 'error'
+    }
     controller.abort()
-    states = []
   } finally {
     clearInterval(timer)
-    elapsed()
     controller = null
     render()
   }
@@ -237,6 +291,7 @@ function filterModels() {
     option.id = 'choice-' + index
     option.setAttribute('role', 'option')
     option.textContent = nameOf(id)
+    if (reports.has(id)) option.dataset.seen = t('seen')
     option.title = id
     option.setAttribute('aria-selected', String(model.value === id))
     option.onclick = () => {
@@ -280,13 +335,17 @@ menu.onbeforetoggle = event => {
 menu.ontoggle = () => {
   if (!menu.matches(':popover-open')) return
   placeMenu()
+  search.focus({ preventScroll: true })
   choices.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
 }
 search.oninput = filterModels
 menu.onkeydown = event => {
   if (event.isComposing) return
   const current = choices.querySelector('[aria-current]')
-  if (event.key === 'Enter' && event.target === search) current?.click()
+  if (event.key === 'Enter' && event.target === search) {
+    event.preventDefault()
+    current?.click()
+  }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     const next = event.key === 'ArrowDown' ? current?.nextElementSibling : current?.previousElementSibling

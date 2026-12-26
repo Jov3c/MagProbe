@@ -26,8 +26,10 @@ Alternatively, [download the repository ZIP](https://github.com/Jov3c/MagProbe/a
 ## Run a check
 
 1. Enable the plugin and open **Plugins → MagProbe** in the sidebar. The page opens in Simplified Chinese by default. Select **English** in the upper right.
-2. Choose a provider and search for a model. To check a specific endpoint, select a provider-qualified ID such as `demo/deepseek-v4.1-flash`. Routing groups can send samples to different backends.
-3. Select **Run detection**. Expand **Results** to see the status of each sample and any errors.
+2. Choose a provider, search for a model and verify the full ID under **Target**, such as `demo/deepseek-v4.1-flash`. Routing groups can send samples to different backends.
+3. Select **Run detection** to follow sampling progress. Review the closest match and compare the ranked candidates. Expand **Samples** to see the status of each request and any errors.
+
+Models marked **Checked** have a recent report in the current page. Switch back to view it, or select **Run again** to request new samples. Reloading or closing the page clears these reports. If refreshing the list removes the current model, select another target before running a check.
 
 > Each round sends three sequential Chat Completions requests. Your provider may charge for them. Cancelling stops subsequent samples. Requests already sent may still incur charges.
 
