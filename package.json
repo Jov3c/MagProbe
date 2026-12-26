@@ -7,7 +7,7 @@
     "typescript": "^7.1.2"
   },
   "name": "magprobe",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "main": "./dist/index.mjs",
   "keywords": [

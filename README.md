@@ -9,7 +9,8 @@ Extract the release ZIP and add the folder containing package.json as a local
 plugin in Magpie. Enable it and open **Plugins → MagProbe**. When installing
 from source, build first and keep the dist directory alongside page.
 
-Select a provider and model, then choose **Run detection**. Each round sends
+Select a provider and model, then choose **开始检测** (Run detection). The
+language selector switches between Simplified Chinese and English. Each round sends
 three sequential Chat Completions requests through the local gateway. Normal
 provider charges apply. Cancellation cannot undo requests already sent.
 
@@ -19,7 +20,10 @@ testing one endpoint. Routing groups can send samples to different backends.
 
 ## Results
 
-Three valid responses can produce a calibrated ranking. The first eight candidates are visible by default. Partial results show ranks without probabilities.
+Three valid responses can produce a calibrated ranking. The first eight
+candidates are visible by default. Partial results show ranks without
+probabilities. Expand the result header to inspect individual samples.
+Refreshing the list keeps the latest result if the model ID is unchanged.
 Probabilities are relative to the reference bank. An unknown model can
 resemble a listed one. Inconclusive results and request failures provide
 no evidence of a model substitution.
@@ -33,7 +37,9 @@ the provider may apply their own logging settings.
 Magpie may flag network requests in the bundled SDK. The plugin serves its
 page on loopback, lists gateway models and sends generated challenges through
 the local gateway. Magpie forwards them to the selected provider. The plugin
-uses the local reference directory and does not need the SDK download path.
+uses the bundled reference directory and does not need the SDK download path.
+Both model listing and sampling reject redirects. Sample progress and the
+result share one response, so the page does not poll a separate endpoint.
 The host grants local service code filesystem access. MagProbe reads its UI
 and reference files and does not request agent conversations.
 

@@ -10,7 +10,6 @@ export function service(baseUrl: string, key: string) {
   const token = randomUUID()
   let models = new Set<string>()
   let active = false
-  let states: string[] = []
   return createServer(async (req, res) => {
     if (req.headers.host !== '127.0.0.1:' + req.socket.localPort) {
       res.writeHead(403).end()
@@ -38,6 +37,7 @@ export function service(baseUrl: string, key: string) {
       try {
         const response = await fetch(baseUrl + '/models', {
           headers: key ? { Authorization: 'Bearer ' + key } : {},
+          redirect: 'error',
           signal: AbortSignal.timeout(10000)
         })
         if (!response.ok) {
@@ -52,30 +52,30 @@ export function service(baseUrl: string, key: string) {
       }
       return
     }
-    if (req.method === 'GET' && url.pathname === '/progress') {
-      res.end(JSON.stringify({ states }))
-      return
-    }
     const model = url.searchParams.get('model')
     if (req.method !== 'POST' || url.pathname !== '/detect' || !model || !models.has(model)) {
       res.writeHead(400).end()
       return
     }
     if (active) {
-      res.end(JSON.stringify({ error: 'Another detection is running.' }))
+      res.writeHead(409).end()
       return
     }
     active = true
-    states = Array(3).fill('queued')
+    const states = Array(3).fill('queued')
     const controller = new AbortController()
     res.on('close', () => controller.abort())
+    res.setHeader('Content-Type', 'application/x-ndjson')
+    res.setHeader('X-Accel-Buffering', 'no')
     try {
       const result = await detect(baseUrl, key || 'magpie', model, controller.signal, (index, state) => {
+        if (controller.signal.aborted || states[index] === state) return
         states[index] = state
+        res.write(JSON.stringify({ states }) + '\n')
       })
-      res.end(JSON.stringify(result))
+      res.end(JSON.stringify({ result }) + '\n')
     } catch {
-      res.end(JSON.stringify({ error: 'Detection failed. Check reference data access and gateway connectivity.' }))
+      res.end(JSON.stringify({ error: 'Detection failed' }) + '\n')
     } finally {
       active = false
     }

@@ -12,6 +12,23 @@ async function listen(t, server) {
   return 'http://127.0.0.1:' + server.address().port
 }
 
+async function openPlugin(t, gateway) {
+  const url = await listen(t, service(gateway + '/v1', 'test'))
+  const html = await (await fetch(url)).text()
+  const headers = { 'X-MagProbe': html.match(/'X-MagProbe': '([^']+)'/)[1] }
+  const run = (id, signal) => fetch(url + '/detect?model=' + id, { method: 'POST', headers, signal })
+  return { url, headers, run }
+}
+
+async function readRound(response) {
+  assert.equal(response.headers.get('content-type'), 'application/x-ndjson')
+  const lines = (await response.text()).trim().split('\n').map(line => JSON.parse(line))
+  assert.deepEqual(lines[0].states, ['waiting', 'queued', 'queued'])
+  const { result } = lines.at(-1)
+  assert.deepEqual(lines.at(-2).states, result.states)
+  return result
+}
+
 test('gateway selection, access control and scoring', async t => {
   const requests = []
   const gateway = await listen(t, createServer(async (req, res) => {
@@ -32,6 +49,7 @@ test('gateway selection, access control and scoring', async t => {
     const content = Array.from({ length: 332 }, (_, i) => 1 + (requests.length * 29 + i * i) % 355).join(', ')
     res.end(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }))
   }))
+  const { url, headers, run } = await openPlugin(t, gateway)
   const fetchLocal = globalThis.fetch
   const destinations = new Set()
   t.mock.method(globalThis, 'fetch', (input, options) => {
@@ -40,23 +58,69 @@ test('gateway selection, access control and scoring', async t => {
     if (target.origin !== gateway && target.origin !== url) throw Error('Unexpected external request')
     return fetchLocal(input, options)
   })
-  const url = await listen(t, service(gateway + '/v1', 'test'))
-  const html = await (await fetch(url)).text()
-  const headers = { 'X-MagProbe': html.match(/'X-MagProbe': '([^']+)'/)[1] }
   assert.equal((await fetch(url + '/models')).status, 403)
   const list = await fetch(url + '/models', { headers })
   assert.deepEqual((await list.json()).models, ['demo/error', 'demo/test'])
-  const run = id => fetch(url + '/detect?model=' + id, { method: 'POST', headers })
   assert.equal((await run('unknown')).status, 400)
-  const ranked = await (await run('demo/test')).json()
+  const ranked = await readRound(await run('demo/test'))
   assert.equal(ranked.used, 3)
   assert.equal(ranked.status, 'Inconclusive')
   assert.deepEqual(ranked.candidates, [])
   assert.deepEqual(requests, Array(3).fill('demo/test'))
-  const failure = await (await run('demo/error')).json()
+  const failure = await readRound(await run('demo/error'))
   assert.equal(failure.status, 'Request failed')
   assert.deepEqual(failure.candidates, [])
   assert.deepEqual(destinations, new Set([url, gateway]))
+})
+
+test('model listing and detection refuse gateway redirects', async t => {
+  let followed = false
+  const target = await listen(t, createServer((req, res) => {
+    followed = true
+    res.end('{}')
+  }))
+  let listOnce = true
+  const gateway = await listen(t, createServer((req, res) => {
+    if (listOnce && req.url === '/v1/models') {
+      listOnce = false
+      res.end(JSON.stringify({ data: [{ id: 'demo' }] }))
+      return
+    }
+    res.writeHead(307, { Location: target }).end()
+  }))
+  const { url, headers, run } = await openPlugin(t, gateway)
+  const list = async () => (await fetch(url + '/models', { headers })).json()
+  assert.deepEqual((await list()).models, ['demo'])
+  assert.equal((await readRound(await run('demo'))).failed, 3)
+  assert.ok((await list()).error)
+  assert.equal(followed, false)
+})
+
+test('cancelling a live sample stops the round', { timeout: 5000 }, async t => {
+  const started = Promise.withResolvers()
+  const closed = Promise.withResolvers()
+  let calls = 0
+  const gateway = await listen(t, createServer((req, res) => {
+    if (req.url === '/v1/models') {
+      res.end(JSON.stringify({ data: [{ id: 'demo' }] }))
+      return
+    }
+    calls++
+    started.resolve()
+    res.on('close', closed.resolve)
+  }))
+  const { url, headers, run } = await openPlugin(t, gateway)
+  await (await fetch(url + '/models', { headers })).json()
+  const controller = new AbortController()
+  const response = await run('demo', controller.signal)
+  const reader = response.body.getReader()
+  const first = await reader.read()
+  assert.match(new TextDecoder().decode(first.value), /"waiting"/)
+  await started.promise
+  assert.equal((await run('demo')).status, 409)
+  controller.abort()
+  await closed.promise
+  assert.equal(calls, 1)
 })
 
 test('a scored round preserves all candidates', () => {
