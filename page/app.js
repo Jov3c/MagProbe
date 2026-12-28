@@ -320,7 +320,7 @@ function placeMenu() {
   const width = Math.min(innerWidth - 16, Math.max(280, rect.width))
   const above = rect.top > innerHeight - rect.bottom
   const space = above ? rect.top : innerHeight - rect.bottom
-  choices.style.maxHeight = Math.min(270, space - 52) + 'px'
+  choices.style.maxHeight = Math.max(0, Math.min(290, space - 56)) + 'px'
   menu.style.width = width + 'px'
   menu.style.left = Math.min(rect.left, innerWidth - width - 8) + 'px'
   menu.style.top = above ? 'auto' : rect.bottom + 4 + 'px'
@@ -369,5 +369,15 @@ $('language').onchange = async () => {
 }
 $('more').onclick = () => { expanded = !expanded; showResult() }
 $('refresh').onclick = refresh
+provider.onkeydown = event => {
+  if (!CSS.supports('appearance: base-select') || event.altKey || event.target !== provider || provider.matches(':open')) return
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  event.preventDefault()
+  const next = provider.selectedIndex + (event.key === 'ArrowDown' ? 1 : -1)
+  if (provider.options[next]) {
+    provider.selectedIndex = next
+    provider.dispatchEvent(new Event('change'))
+  }
+}
 provider.onchange = () => choose(models.find(id => group(id) === provider.value))
 refresh()

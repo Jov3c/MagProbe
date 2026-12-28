@@ -109,14 +109,49 @@ li:not(:first-child):hover { background: var(--subtle) }
 li:first-child .fill { background: var(--accent) }
 #more { width: 100%; height: 37px; border-top: 1px solid var(--hairline); border-radius: 0; color: var(--accent); font-size: 12px; gap: 14px }
 #more:focus-visible { outline-offset: -3px }
-#menu { margin: 0; padding: 0; border-radius: 10px; box-shadow: 0 12px 36px #10141d20,0 2px 8px #10141d10 }
-.find { padding: 0 12px; gap: 8px; border-bottom: 1px solid var(--line); color: var(--muted) }
-#search { width: 100%; height: 36px; color: var(--fg); outline-offset: -2px }
-#choices { padding: 5px; overflow-y: auto }
-#choices button { justify-content: space-between; text-align: left; width: 100%; min-height: 32px; padding: 5px 8px; overflow-wrap: anywhere }
-#choices [data-seen]::after { content: attr(data-seen); color: var(--muted); font-size: 11px; flex: none }
-#choices button[aria-selected=true] { color: var(--accent) }
-#choices button[aria-current=true] { background: var(--soft) }
+#menu {
+  margin: 0; padding: 0; border-radius: 11px;
+  box-shadow: 0 8px 24px #10141d1a,0 2px 5px #10141d0d
+}
+.find { margin: 6px 6px 0; padding: 0 10px; gap: 8px; border-radius: 7px; background: var(--subtle); color: var(--muted) }
+.find:focus-within { color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent) }
+#search { width: 100%; height: 34px; color: var(--fg); outline: none }
+#search::placeholder { color: var(--muted) }
+#choices { padding: 6px; overflow-y: auto; scrollbar-width: thin; scroll-padding: 6px }
+#choices:not(:has(button)) { padding: 22px 8px; text-align: center; color: var(--muted) }
+#choices button,option {
+  position: relative; width: 100%; min-height: 34px; padding: 7px 34px 7px 11px;
+  border-radius: 6px; font: 400 13px/1.5 var(--font); text-align: left; overflow-wrap: anywhere
+}
+#choices button { justify-content: space-between }
+#choices [data-seen]::after { content: attr(data-seen); color: var(--green); font-size: 11px; flex: none }
+#choices button[aria-selected=true],option:checked { color: var(--accent); background: var(--soft); font-weight: 550 }
+#choices button[aria-selected=true]::before,option:checked::before {
+  content: ''; position: absolute; right: 15px; top: 50%; width: 5px; height: 10px;
+  border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: translateY(-65%) rotate(45deg)
+}
+#choices:not(:has(button:hover)) button[aria-current=true][aria-selected=false],
+#choices button[aria-selected=false]:hover,option:not(:checked):is(:hover,:focus) { background: var(--hover) }
+.control:has(select:open),main:has(#menu:popover-open) #model {
+  border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft)
+}
+.language:has(:open)::after,.control:has(:open)::after,main:has(#menu:popover-open) #model::after {
+  transform: translateY(1px) rotate(225deg); color: var(--accent)
+}
+@supports (appearance: base-select) {
+  select,select::picker(select) { appearance: base-select }
+  select::picker-icon,option::checkmark { display: none }
+  select { align-items: center }
+  select::picker(select) {
+    margin-block: 5px; padding: 5px; border: 1px solid var(--line); border-radius: 11px;
+    background: var(--card); color: var(--fg); box-shadow: 0 8px 24px #10141d1a,0 2px 5px #10141d0d;
+    max-height: min(320px,50vh); scrollbar-width: thin; min-width: anchor-size(width)
+  }
+  #language::picker(select) { min-width: 144px; left: auto; right: anchor(right) }
+  option { white-space: normal }
+  option:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px }
+  option:checked:focus-visible { outline: none }
+}
 @media(prefers-reduced-motion:no-preference) {
   button,.control,summary { transition: background .14s,border-color .14s }
   #refresh[aria-busy=true] svg { animation: spin .9s linear infinite }
