@@ -1,24 +1,22 @@
 // src/index.ts
-import { homedir as homedir2 } from "node:os";
-import { join as join4 } from "node:path";
+import { once } from "node:events";
+import { homedir } from "node:os";
+import { join as join3 } from "node:path";
 
 // src/service.ts
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir as mkdir2, readFile as readFile2, writeFile as writeFile2 } from "node:fs/promises";
-import { join as join3 } from "node:path";
+import { join } from "node:path";
 
 // src/detector.ts
 import { fileURLToPath } from "node:url";
 
 // node_modules/lmfpd-sdk/index.js
 import { stripVTControlCharacters } from "node:util";
-import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join as join2 } from "node:path";
-import { homedir } from "node:os";
-import { join } from "node:path";
 function randomIndex(length) {
   const limit = Math.floor(4294967296 / length) * length;
   const buffer = new Uint32Array(1);
@@ -747,8 +745,8 @@ var minimumNumbers = (expected) => Math.max(80, Math.ceil(expected * 0.55));
 var acceptedSample = (sample) => sample.state === "complete" || sample.state === "truncated";
 var cleanText = (value) => stripVTControlCharacters(value).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 function errorMessage(error, key = "") {
-  const message2 = error instanceof Error ? error.message : String(error);
-  return cleanText(key ? message2.replaceAll(key, "[REDACTED]") : message2).slice(0, 500);
+  const message = error instanceof Error ? error.message : String(error);
+  return cleanText(key ? message.replaceAll(key, "[REDACTED]") : message).slice(0, 500);
 }
 var record = (value) => value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 var items = (value) => Array.isArray(value) ? value.map(record) : [];
@@ -1573,39 +1571,6 @@ var u8 = Uint8Array;
 var u16 = Uint16Array;
 var i16 = Int16Array;
 var i32 = Int32Array;
-var slc = function(v, s, e) {
-  if (u8.prototype.slice)
-    return u8.prototype.slice.call(v, s, e);
-  if (s == null || s < 0)
-    s = 0;
-  if (e == null || e > v.length)
-    e = v.length;
-  var n = new u8(e - s);
-  n.set(v.subarray(s, e));
-  return n;
-};
-var fill = function(v, n, s, e) {
-  if (u8.prototype.fill)
-    return u8.prototype.fill.call(v, n, s, e);
-  if (s == null || s < 0)
-    s = 0;
-  if (e == null || e > v.length)
-    e = v.length;
-  for (; s < e; ++s)
-    v[s] = n;
-  return v;
-};
-var cpw = function(v, t, s, e) {
-  if (u8.prototype.copyWithin)
-    return u8.prototype.copyWithin.call(v, t, s, e);
-  if (s == null || s < 0)
-    s = 0;
-  if (e == null || e > v.length)
-    e = v.length;
-  while (s < e) {
-    v[t++] = v[s++];
-  }
-};
 var ec = [
   "invalid zstd data",
   "window size too large (>2046MB)",
@@ -1622,54 +1587,6 @@ var err = function(ind, msg, nt) {
   if (!nt)
     throw e;
   return e;
-};
-var rb = function(d, b, n) {
-  var i = 0, o = 0;
-  for (; i < n; ++i)
-    o |= d[b++] << (i << 3);
-  return o;
-};
-var b4 = function(d, b) {
-  return (d[b] | d[b + 1] << 8 | d[b + 2] << 16 | d[b + 3] << 24) >>> 0;
-};
-var rzfh = function(dat, w) {
-  var n3 = dat[0] | dat[1] << 8 | dat[2] << 16;
-  if (n3 == 3126568 && dat[3] == 253) {
-    var flg = dat[4];
-    var ss = flg >> 5 & 1, cc = flg >> 2 & 1, df = flg & 3, fcf = flg >> 6;
-    if (flg & 8)
-      err(0);
-    var bt = 6 - ss;
-    var db = df == 3 ? 4 : df;
-    var di = rb(dat, bt, db);
-    bt += db;
-    var fsb = fcf ? 1 << fcf : ss;
-    var fss = rb(dat, bt, fsb) + (fcf == 1 && 256);
-    var ws = fss;
-    if (!ss) {
-      var wb = 1 << 10 + (dat[5] >> 3);
-      ws = wb + (wb >> 3) * (dat[5] & 7);
-    }
-    if (ws > 2145386496)
-      err(1);
-    var buf = new u8((w == 1 ? fss || ws : w ? 0 : ws) + 12);
-    buf[0] = 1, buf[4] = 4, buf[8] = 8;
-    return {
-      b: bt + fsb,
-      y: 0,
-      l: 0,
-      d: di,
-      w: w && w != 1 ? w : buf.subarray(12),
-      e: ws,
-      o: new i32(buf.buffer, 0, 3),
-      u: fss,
-      c: cc,
-      m: Math.min(131072, ws)
-    };
-  } else if ((n3 >> 4 | dat[3] << 20) == 25481893) {
-    return b4(dat, 4) + 8;
-  }
-  err(0);
 };
 var msb = function(val) {
   var bits = 0;
@@ -1753,89 +1670,6 @@ var rfse = function(dat, bt, mal) {
     t: nstate
   }];
 };
-var rhu = function(dat, bt) {
-  var i = 0, wc = -1;
-  var buf = new u8(292), hb = dat[bt];
-  var hw = buf.subarray(0, 256);
-  var rc = buf.subarray(256, 268);
-  var ri = new u16(buf.buffer, 268);
-  if (hb < 128) {
-    var _a = rfse(dat, bt + 1, 6), ebt = _a[0], fdt = _a[1];
-    bt += hb;
-    var epos = ebt << 3;
-    var lb = dat[bt];
-    if (!lb)
-      err(0);
-    var st1 = 0, st2 = 0, btr1 = fdt.b, btr2 = btr1;
-    var fpos = (++bt << 3) - 8 + msb(lb);
-    for (; ; ) {
-      fpos -= btr1;
-      if (fpos < epos)
-        break;
-      var cbt = fpos >> 3;
-      st1 += (dat[cbt] | dat[cbt + 1] << 8) >> (fpos & 7) & (1 << btr1) - 1;
-      hw[++wc] = fdt.s[st1];
-      fpos -= btr2;
-      if (fpos < epos)
-        break;
-      cbt = fpos >> 3;
-      st2 += (dat[cbt] | dat[cbt + 1] << 8) >> (fpos & 7) & (1 << btr2) - 1;
-      hw[++wc] = fdt.s[st2];
-      btr1 = fdt.n[st1];
-      st1 = fdt.t[st1];
-      btr2 = fdt.n[st2];
-      st2 = fdt.t[st2];
-    }
-    if (++wc > 255)
-      err(0);
-  } else {
-    wc = hb - 127;
-    for (; i < wc; i += 2) {
-      var byte = dat[++bt];
-      hw[i] = byte >> 4;
-      hw[i + 1] = byte & 15;
-    }
-    ++bt;
-  }
-  var wes = 0;
-  for (i = 0; i < wc; ++i) {
-    var wt = hw[i];
-    if (wt > 11)
-      err(0);
-    wes += wt && 1 << wt - 1;
-  }
-  var mb = msb(wes) + 1;
-  var ts = 1 << mb;
-  var rem = ts - wes;
-  if (rem & rem - 1)
-    err(0);
-  hw[wc++] = msb(rem) + 1;
-  for (i = 0; i < wc; ++i) {
-    var wt = hw[i];
-    ++rc[hw[i] = wt && mb + 1 - wt];
-  }
-  var hbuf = new u8(ts << 1);
-  var syms = hbuf.subarray(0, ts), nb = hbuf.subarray(ts);
-  ri[mb] = 0;
-  for (i = mb; i > 0; --i) {
-    var pv = ri[i];
-    fill(nb, i, pv, ri[i - 1] = pv + rc[i] * (1 << mb - i));
-  }
-  if (ri[0] != ts)
-    err(0);
-  for (i = 0; i < wc; ++i) {
-    var bits = hw[i];
-    if (bits) {
-      var code = ri[bits];
-      fill(syms, i, code, ri[bits] = code + (1 << mb - bits));
-    }
-  }
-  return [bt, {
-    n: nb,
-    b: mb,
-    s: syms
-  }];
-};
 var dllt = rfse(/* @__PURE__ */ new u8([
   81,
   16,
@@ -1901,14 +1735,6 @@ var doct = rfse(/* @__PURE__ */ new u8([
   73,
   2
 ]), 0, 5)[1];
-var b2bl = function(b, s) {
-  var len = b.length, bl = new i32(len);
-  for (var i = 0; i < len; ++i) {
-    bl[i] = s;
-    s += 1 << b[i];
-  }
-  return bl;
-};
 var llb = /* @__PURE__ */ new u8((/* @__PURE__ */ new i32([
   0,
   0,
@@ -1920,7 +1746,6 @@ var llb = /* @__PURE__ */ new u8((/* @__PURE__ */ new i32([
   202050057,
   269422093
 ])).buffer, 0, 36);
-var llbl = /* @__PURE__ */ b2bl(llb, 0);
 var mlb = /* @__PURE__ */ new u8((/* @__PURE__ */ new i32([
   0,
   0,
@@ -1937,261 +1762,6 @@ var mlb = /* @__PURE__ */ new u8((/* @__PURE__ */ new i32([
   252579084,
   16
 ])).buffer, 0, 53);
-var mlbl = /* @__PURE__ */ b2bl(mlb, 3);
-var dhu = function(dat, out, hu) {
-  var len = dat.length, ss = out.length, lb = dat[len - 1], msk = (1 << hu.b) - 1, eb = -hu.b;
-  if (!lb)
-    err(0);
-  var st = 0, btr = hu.b, pos = (len << 3) - 8 + msb(lb) - btr, i = -1;
-  for (; pos > eb && i < ss; ) {
-    var cbt = pos >> 3;
-    var val = (dat[cbt] | dat[cbt + 1] << 8 | dat[cbt + 2] << 16) >> (pos & 7);
-    st = (st << btr | val) & msk;
-    out[++i] = hu.s[st];
-    pos -= btr = hu.n[st];
-  }
-  if (pos != eb || i + 1 != ss)
-    err(0);
-};
-var dhu4 = function(dat, out, hu) {
-  var bt = 6;
-  var ss = out.length, sz1 = ss + 3 >> 2, sz2 = sz1 << 1, sz3 = sz1 + sz2;
-  dhu(dat.subarray(bt, bt += dat[0] | dat[1] << 8), out.subarray(0, sz1), hu);
-  dhu(dat.subarray(bt, bt += dat[2] | dat[3] << 8), out.subarray(sz1, sz2), hu);
-  dhu(dat.subarray(bt, bt += dat[4] | dat[5] << 8), out.subarray(sz2, sz3), hu);
-  dhu(dat.subarray(bt), out.subarray(sz3), hu);
-};
-var rzb = function(dat, st, out) {
-  var _a;
-  var bt = st.b;
-  var b0 = dat[bt], btype = b0 >> 1 & 3;
-  st.l = b0 & 1;
-  var sz = b0 >> 3 | dat[bt + 1] << 5 | dat[bt + 2] << 13;
-  var ebt = (bt += 3) + sz;
-  if (btype == 1) {
-    if (bt >= dat.length)
-      return;
-    st.b = bt + 1;
-    if (out) {
-      fill(out, dat[bt], st.y, st.y += sz);
-      return out;
-    }
-    return fill(new u8(sz), dat[bt]);
-  }
-  if (ebt > dat.length)
-    return;
-  if (btype == 0) {
-    st.b = ebt;
-    if (out) {
-      out.set(dat.subarray(bt, ebt), st.y);
-      st.y += sz;
-      return out;
-    }
-    return slc(dat, bt, ebt);
-  }
-  if (btype == 2) {
-    var b3 = dat[bt], lbt = b3 & 3, sf = b3 >> 2 & 3;
-    var lss = b3 >> 4, lcs = 0, s4 = 0;
-    if (lbt < 2) {
-      if (sf & 1)
-        lss |= dat[++bt] << 4 | (sf & 2 && dat[++bt] << 12);
-      else
-        lss = b3 >> 3;
-    } else {
-      s4 = sf;
-      if (sf < 2)
-        lss |= (dat[++bt] & 63) << 4, lcs = dat[bt] >> 6 | dat[++bt] << 2;
-      else if (sf == 2)
-        lss |= dat[++bt] << 4 | (dat[++bt] & 3) << 12, lcs = dat[bt] >> 2 | dat[++bt] << 6;
-      else
-        lss |= dat[++bt] << 4 | (dat[++bt] & 63) << 12, lcs = dat[bt] >> 6 | dat[++bt] << 2 | dat[++bt] << 10;
-    }
-    ++bt;
-    var buf = out ? out.subarray(st.y, st.y + st.m) : new u8(st.m);
-    var spl = buf.length - lss;
-    if (lbt == 0)
-      buf.set(dat.subarray(bt, bt += lss), spl);
-    else if (lbt == 1)
-      fill(buf, dat[bt++], spl);
-    else {
-      var hu = st.h;
-      if (lbt == 2) {
-        var hud = rhu(dat, bt);
-        lcs += bt - (bt = hud[0]);
-        st.h = hu = hud[1];
-      } else if (!hu)
-        err(0);
-      (s4 ? dhu4 : dhu)(dat.subarray(bt, bt += lcs), buf.subarray(spl), hu);
-    }
-    var ns = dat[bt++];
-    if (ns) {
-      if (ns == 255)
-        ns = (dat[bt++] | dat[bt++] << 8) + 32512;
-      else if (ns > 127)
-        ns = ns - 128 << 8 | dat[bt++];
-      var scm = dat[bt++];
-      if (scm & 3)
-        err(0);
-      var dts = [dmlt, doct, dllt];
-      for (var i = 2; i > -1; --i) {
-        var md = scm >> (i << 1) + 2 & 3;
-        if (md == 1) {
-          var rbuf = new u8([0, 0, dat[bt++]]);
-          dts[i] = {
-            s: rbuf.subarray(2, 3),
-            n: rbuf.subarray(0, 1),
-            t: new u16(rbuf.buffer, 0, 1),
-            b: 0
-          };
-        } else if (md == 2) {
-          _a = rfse(dat, bt, 9 - (i & 1)), bt = _a[0], dts[i] = _a[1];
-        } else if (md == 3) {
-          if (!st.t)
-            err(0);
-          dts[i] = st.t[i];
-        }
-      }
-      var _b = st.t = dts, mlt = _b[0], oct = _b[1], llt = _b[2];
-      var lb = dat[ebt - 1];
-      if (!lb)
-        err(0);
-      var spos = (ebt << 3) - 8 + msb(lb) - llt.b, cbt = spos >> 3, oubt = 0;
-      var lst = (dat[cbt] | dat[cbt + 1] << 8) >> (spos & 7) & (1 << llt.b) - 1;
-      cbt = (spos -= oct.b) >> 3;
-      var ost = (dat[cbt] | dat[cbt + 1] << 8) >> (spos & 7) & (1 << oct.b) - 1;
-      cbt = (spos -= mlt.b) >> 3;
-      var mst = (dat[cbt] | dat[cbt + 1] << 8) >> (spos & 7) & (1 << mlt.b) - 1;
-      for (++ns; --ns; ) {
-        var llc = llt.s[lst];
-        var lbtr = llt.n[lst];
-        var mlc = mlt.s[mst];
-        var mbtr = mlt.n[mst];
-        var ofc = oct.s[ost];
-        var obtr = oct.n[ost];
-        cbt = (spos -= ofc) >> 3;
-        var ofp = 1 << ofc;
-        var off = ofp + ((dat[cbt] | dat[cbt + 1] << 8 | dat[cbt + 2] << 16 | dat[cbt + 3] << 24) >>> (spos & 7) & ofp - 1);
-        cbt = (spos -= mlb[mlc]) >> 3;
-        var ml = mlbl[mlc] + ((dat[cbt] | dat[cbt + 1] << 8 | dat[cbt + 2] << 16) >> (spos & 7) & (1 << mlb[mlc]) - 1);
-        cbt = (spos -= llb[llc]) >> 3;
-        var ll = llbl[llc] + ((dat[cbt] | dat[cbt + 1] << 8 | dat[cbt + 2] << 16) >> (spos & 7) & (1 << llb[llc]) - 1);
-        cbt = (spos -= lbtr) >> 3;
-        lst = llt.t[lst] + ((dat[cbt] | dat[cbt + 1] << 8) >> (spos & 7) & (1 << lbtr) - 1);
-        cbt = (spos -= mbtr) >> 3;
-        mst = mlt.t[mst] + ((dat[cbt] | dat[cbt + 1] << 8) >> (spos & 7) & (1 << mbtr) - 1);
-        cbt = (spos -= obtr) >> 3;
-        ost = oct.t[ost] + ((dat[cbt] | dat[cbt + 1] << 8) >> (spos & 7) & (1 << obtr) - 1);
-        if (off > 3) {
-          st.o[2] = st.o[1];
-          st.o[1] = st.o[0];
-          st.o[0] = off -= 3;
-        } else {
-          var idx = off - (ll != 0);
-          if (idx) {
-            off = idx == 3 ? st.o[0] - 1 : st.o[idx];
-            if (idx > 1)
-              st.o[2] = st.o[1];
-            st.o[1] = st.o[0];
-            st.o[0] = off;
-          } else
-            off = st.o[0];
-        }
-        for (var i = 0; i < ll; ++i) {
-          buf[oubt + i] = buf[spl + i];
-        }
-        oubt += ll, spl += ll;
-        var stin = oubt - off;
-        if (stin < 0) {
-          var len = -stin;
-          var bs = st.e + stin;
-          if (len > ml)
-            len = ml;
-          for (var i = 0; i < len; ++i) {
-            buf[oubt + i] = st.w[bs + i];
-          }
-          oubt += len, ml -= len, stin = 0;
-        }
-        for (var i = 0; i < ml; ++i) {
-          buf[oubt + i] = buf[stin + i];
-        }
-        oubt += ml;
-      }
-      if (oubt != spl) {
-        while (spl < buf.length) {
-          buf[oubt++] = buf[spl++];
-        }
-      } else
-        oubt = buf.length;
-      if (out)
-        st.y += oubt;
-      else
-        buf = slc(buf, 0, oubt);
-    } else if (out) {
-      st.y += lss;
-      if (spl) {
-        for (var i = 0; i < lss; ++i) {
-          buf[i] = buf[spl + i];
-        }
-      }
-    } else if (spl)
-      buf = slc(buf, spl);
-    st.b = ebt;
-    return buf;
-  }
-  err(2);
-};
-var cct = function(bufs, ol) {
-  if (bufs.length == 1)
-    return bufs[0];
-  var buf = new u8(ol);
-  for (var i = 0, b = 0; i < bufs.length; ++i) {
-    var chk = bufs[i];
-    buf.set(chk, b);
-    b += chk.length;
-  }
-  return buf;
-};
-function decompress(dat, buf) {
-  var bufs = [], nb = +!buf;
-  var bt = 0, ol = 0;
-  for (; dat.length; ) {
-    var st = rzfh(dat, nb || buf);
-    if (typeof st == "object") {
-      if (nb) {
-        buf = null;
-        if (st.w.length == st.u) {
-          bufs.push(buf = st.w);
-          ol += st.u;
-        }
-      } else {
-        bufs.push(buf);
-        st.e = 0;
-      }
-      for (; !st.l; ) {
-        var blk = rzb(dat, st, buf);
-        if (!blk)
-          err(5);
-        if (buf)
-          st.e = st.y;
-        else {
-          bufs.push(blk);
-          ol += blk.length;
-          cpw(st.w, 0, blk.length);
-          st.w.set(blk, st.w.length - blk.length);
-        }
-      }
-      bt = st.b + st.c * 4;
-    } else
-      bt = st;
-    dat = dat.subarray(bt);
-  }
-  return cct(bufs, ol);
-}
-function cacheRoot() {
-  const home = homedir();
-  const root = process.env.XDG_CACHE_HOME || (process.platform === "darwin" ? join(home, "Library/Caches") : process.platform === "win32" ? process.env.LOCALAPPDATA || join(home, "AppData/Local") : join(home, ".cache"));
-  return join(root, "lmfpd");
-}
 function decodeDetector(data) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const headerLength = view.getUint32(0, true), start2 = Math.ceil((4 + headerLength) / 4) * 4;
@@ -2205,15 +1775,8 @@ function decodeDetector(data) {
     floats[i] = little.getFloat32(i * 4, true);
   return JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + headerLength)), (_, value) => value && typeof value === "object" && "$f32" in value ? Array.from(floats.subarray(value.$f32, value.$f32 + value.n)) : value);
 }
-var DEFAULT_DATA_URLS = [
-  "https://lm.ikale.io/data/",
-  "https://cdn.jsdmirror.com/npm/lmfpd-data@latest/"
-];
-var DATA_SCHEMA = "lmfpd-data-v1";
-var DETECTOR_SCHEMA = "shared-detector-v2";
 var DETECTOR = "shared_detector.bin";
 var text = (bytes) => new TextDecoder().decode(bytes);
-var message = (error) => error instanceof Error ? error.message : String(error);
 function referenceData(bank, detector) {
   if (!Array.isArray(bank?.models) || !supportsSharedDetector(bank, detector)) {
     throw new Error("The reference bank does not match its detector.");
@@ -2230,77 +1793,6 @@ async function readDir(dir) {
     }
   };
   return referenceData(await read("unified_bank.json", (bytes) => JSON.parse(text(bytes))), await read(DETECTOR, decodeDetector));
-}
-async function readCache(path) {
-  try {
-    const [bytes, info] = await Promise.all([readFile(path), stat(path)]);
-    const length = bytes.readUInt32LE(0);
-    const bundle = JSON.parse(text(bytes.subarray(4, 4 + length)));
-    const data = referenceData(bundle, decodeDetector(bytes.subarray(4 + length)));
-    return { data, version: bundle.files[DETECTOR].sha256, checkedAt: info.mtimeMs };
-  } catch {
-    return;
-  }
-}
-async function writeCache(path, bundle, detector) {
-  const length = Buffer.alloc(4);
-  length.writeUInt32LE(bundle.length);
-  const staging = `${path}.tmp-${randomBytes(8).toString("hex")}`;
-  try {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(staging, Buffer.concat([length, bundle, detector]));
-    await rename(staging, path);
-  } catch {
-    await rm(staging, { force: true }).catch(() => {
-    });
-  }
-}
-async function download(url, timeoutMs) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-  if (!response.ok)
-    throw new Error(`HTTP ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-async function refresh(sources, cachePath, cachedVersion) {
-  const failures = [];
-  for (const source of sources) {
-    try {
-      const bundleBytes = await download(`${source}bundle.json`, 1e4);
-      const bundle = JSON.parse(text(bundleBytes));
-      if (bundle.schema !== DATA_SCHEMA || bundle.detector_schema !== DETECTOR_SCHEMA) {
-        throw new Error(`data schema ${bundle.schema}/${bundle.detector_schema} is not supported by this SDK version. Upgrade lmfpd.`);
-      }
-      const file = bundle.files[DETECTOR];
-      if (file.sha256 === cachedVersion) {
-        const now = /* @__PURE__ */ new Date();
-        await utimes(cachePath, now, now).catch(() => {
-        });
-        return;
-      }
-      const parts = [];
-      for (const part of file.parts)
-        parts.push(await download(`${source}chunks/${part}`, 12e4));
-      const detectorBytes = decompress(Buffer.concat(parts));
-      const data = referenceData(bundle, decodeDetector(detectorBytes));
-      await writeCache(cachePath, bundleBytes, detectorBytes);
-      return data;
-    } catch (error) {
-      failures.push(`${source} (${message(error)})`);
-    }
-  }
-  throw new Error(`lmfpd: cannot download reference data from ${failures.join(", ")}`);
-}
-async function loadData(source = DEFAULT_DATA_URLS, cachePath = join2(cacheRoot(), "data.bin"), ttl = 86400) {
-  const sources = typeof source === "string" ? [source] : source;
-  if (sources.length === 1 && !/^https?:\/\//i.test(sources[0]))
-    return readDir(sources[0]);
-  const cached = await readCache(cachePath);
-  if (!cached)
-    return await refresh(sources, cachePath);
-  if (Date.now() - cached.checkedAt >= ttl * 1e3)
-    refresh(sources, cachePath, cached.version).catch(() => {
-    });
-  return cached.data;
 }
 var canonicalSample = (sample) => ({
   state: sample.state,
@@ -2353,7 +1845,7 @@ var Detector = class _Detector {
   }
 };
 async function loadDetector(options = {}) {
-  return createDetector(await loadData(options.source, options.cache, options.ttl));
+  return createDetector(await readDir(options.source));
 }
 
 // src/detector.ts
@@ -2371,13 +1863,13 @@ async function detect(baseUrl, apiKey, model, signal, onProgress) {
 }
 function sampleIssue({ state, error }) {
   if (state !== "failed") return null;
-  const message2 = error ?? "";
-  if (/^HTTP (401|403):/.test(message2)) return "auth";
-  if (/^HTTP 429:/.test(message2)) return "rateLimit";
-  if (/^(HTTP (408|504):|Timed out after)/.test(message2)) return "timeout";
-  if (message2.startsWith("The model refused")) return "refused";
-  if (/^(Too few valid numbers|The response did not complete|The server did not return valid JSON)/.test(message2)) return "invalid";
-  if (/^(fetch failed|Unable to connect|Connection refused|NetworkError)/i.test(message2)) return "network";
+  const message = error ?? "";
+  if (/^HTTP (401|403):/.test(message)) return "auth";
+  if (/^HTTP 429:/.test(message)) return "rateLimit";
+  if (/^(HTTP (408|504):|Timed out after)/.test(message)) return "timeout";
+  if (message.startsWith("The model refused")) return "refused";
+  if (/^(Too few valid numbers|The response did not complete|The server did not return valid JSON)/.test(message)) return "invalid";
+  if (/^(fetch failed|Unable to connect|Connection refused|NetworkError)/i.test(message)) return "network";
   return "upstream";
 }
 function summarize({ analysis, samples }) {
@@ -2405,7 +1897,7 @@ var asset = (name) => readFileSync(new URL("../page/" + name, import.meta.url), 
 var page = asset("app.html").replace("/* styles */", asset("app.css")).replace("/* script */", asset("app.js"));
 function service(baseUrl, key, configDir) {
   const token = randomUUID();
-  const preference = join3(configDir, "language");
+  const preference = join(configDir, "language");
   let models = /* @__PURE__ */ new Set();
   let active = false;
   return createServer(async (req, res) => {
@@ -2502,16 +1994,21 @@ var env = process.env;
 var addr = env.MAGPIE_ADDR || "127.0.0.1:3425";
 var gateway = new URL(addr.includes("://") ? addr : "http://" + addr);
 gateway.hostname = "127.0.0.1";
-var config = env.XDG_CONFIG_HOME || env.APPDATA || join4(homedir2(), ".config");
-var server = service(gateway.origin + "/v1", env.MAGPIE_KEY || "", join4(config, "magprobe"));
-function start(port = 3497) {
-  if (!server.listening) server.listen(port, "127.0.0.1");
+var config = env.XDG_CONFIG_HOME || env.APPDATA || join3(homedir(), ".config");
+var server = service(gateway.origin + "/v1", env.MAGPIE_KEY || "", join3(config, "magprobe"));
+async function start(value) {
+  if (server.listening) return {};
+  const option = typeof value === "string" && /^\+?\d+$/.test(value.trim()) ? Number(value) : value;
+  const port = typeof option === "number" && Number.isInteger(option) && option > 0 && option <= 65535 ? option : 3497;
+  const ready = once(server, "listening");
+  server.listen(port, "127.0.0.1");
+  await ready;
   return {};
 }
-if (import.meta.main) start();
+if (import.meta.main) await start();
 var index_default = {
   id: "magprobe",
-  server: async (_input, options) => start(options?.port)
+  server: (_input, options) => start(options?.port)
 };
 export {
   index_default as default

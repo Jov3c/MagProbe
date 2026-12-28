@@ -1,6 +1,6 @@
 {
   "name": "magprobe",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Magpie 模型指纹检测插件，使用 Dubias 指纹库在本地比对模型回复。 | Model fingerprinting for Magpie with local scoring powered by Dubias.",
   "license": "MIT",
   "repository": {
@@ -35,7 +35,7 @@
     }
   },
   "scripts": {
-    "build": "tsc --noEmit && esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.mjs && node scripts/bank.mjs",
+    "build": "tsc --noEmit && node scripts/build.mjs && node scripts/bank.mjs",
     "start": "node dist/index.mjs",
     "test": "node --test tests/*.test.mjs",
     "prepack": "npm run build",
