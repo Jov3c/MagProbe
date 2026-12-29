@@ -6,7 +6,10 @@
 <style>/* styles */</style>
 <main>
   <header>
-    <h1 data-t="title"></h1>
+    <nav>
+      <button id="probeTab" aria-pressed="true" data-t="probe"></button>
+      <button id="bankTab" aria-pressed="false" data-t="bank"></button>
+    </nav>
     <button id="refresh">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 8A7 7 0 1 0 16.4 13M16.5 3.5V8H12"/></svg>
       <span data-t="refresh"></span>
@@ -18,6 +21,7 @@
       </select>
     </label>
   </header>
+  <div id="probeView">
   <section class="panel setup">
     <div class="fields">
       <label class="field">
@@ -96,6 +100,30 @@
         <ol id="ranking"></ol>
         <button id="more" aria-controls="ranking"></button>
       </div>
+    </div>
+  </section>
+  </div>
+  <section id="bankView" hidden>
+    <div class="bankInfo">
+      <h2 data-t="library"></h2>
+      <span id="totals"></span>
+      <span id="built"></span>
+    </div>
+    <div class="panel">
+      <div class="filters">
+        <label class="control">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 4 4"/></svg>
+          <input type="search" id="bankSearch" autocomplete="off">
+        </label>
+        <label class="control">
+          <select id="familyFilter"><option value="" data-t="allFamilies"></option></select>
+        </label>
+      </div>
+      <table>
+        <thead><tr><th data-t="model"></th><th data-t="family"></th><th data-t="responses"></th></tr></thead>
+        <tbody id="bankRows"></tbody>
+      </table>
+      <p id="bankStatus" role="status"></p>
     </div>
   </section>
 </main>

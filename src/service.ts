@@ -38,6 +38,16 @@ export function service(baseUrl: string, key: string, configDir: string) {
       return
     }
     res.setHeader('Content-Type', 'application/json')
+    if (req.method === 'GET' && url.pathname === '/bank') {
+      try {
+        const file = new URL('../dist/data/unified_bank.json', import.meta.url)
+        const { built_at, models } = JSON.parse(await readFile(file, 'utf8'))
+        res.end(JSON.stringify({ built_at, models }))
+      } catch {
+        res.writeHead(503).end()
+      }
+      return
+    }
     if (req.method === 'POST' && url.pathname === '/language') {
       const language = url.searchParams.get('value')
       if (language !== 'zh-CN' && language !== 'en') {

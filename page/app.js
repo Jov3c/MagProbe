@@ -1,5 +1,10 @@
 const copy = {
-  title: ['模型指纹检测', 'Model fingerprint'],
+  probe: ['模型检测', 'Detection'], bank: ['指纹库', 'Bank'],
+  library: ['本地指纹库', 'Local reference bank'], updated: ['更新于', 'Updated'],
+  responses: ['样本数', 'Samples'], allFamilies: ['全部系列', 'All families'],
+  findBank: ['搜索模型或系列', 'Search models or families'],
+  bankLoading: ['正在读取指纹库…', 'Loading reference bank…'],
+  bankError: ['无法读取指纹库，请检查插件安装文件。', 'Cannot read the bank. Check the plugin files.'],
   refresh: ['刷新模型', 'Refresh models'],
   provider: ['供应商', 'Provider'], model: ['模型', 'Model'],
   search: ['搜索模型', 'Search models'], noMatches: ['没有匹配的模型', 'No matching models'],
@@ -139,6 +144,7 @@ function showResult() {
 function render() {
   root.lang = $('language').value
   document.querySelectorAll('[data-t]').forEach(node => node.textContent = t(node.dataset.t))
+  if (!$('bankView').hidden) renderBank()
   $('refresh').title = t('refresh')
   $('refresh').setAttribute('aria-label', t('refresh'))
   const loading = message === 'loading'
@@ -147,6 +153,7 @@ function render() {
   $('message').classList.toggle('error', ['gateway','error','busy','removed'].includes(message))
   $('route').hidden = provider.value !== 'group' || !model.value
   document.querySelector('#run span').textContent = t(controller ? 'cancel' : result ? 'retry' : 'run')
+  $('probeTab').classList.toggle('running', !!controller)
   $('run').classList.toggle('running', !!controller)
   const unavailable = loading || message === 'gateway'
   $('run').disabled = !model.value || unavailable
@@ -353,6 +360,65 @@ menu.onkeydown = event => {
     search.focus()
   }
 }
+let bank, bankStatus
+const familyFilter = $('familyFilter'), bankSearch = $('bankSearch')
+
+function renderBank() {
+  bankSearch.placeholder = t('findBank')
+  bankSearch.setAttribute('aria-label', t('findBank'))
+  familyFilter.setAttribute('aria-label', t('family'))
+  $('bankStatus').textContent = bankStatus ? t(bankStatus) : ''
+  if (!bank) return
+  const query = bankSearch.value.trim().toLowerCase()
+  const rows = bank.models.filter(item =>
+    (!familyFilter.value || item.family_name === familyFilter.value) &&
+    [item.id, item.display_name, item.family_name].some(value => value.toLowerCase().includes(query))
+  )
+  const count = rows.length + ' / ' + bank.models.length
+  $('totals').textContent = count + (root.lang === 'en' ? ' models' : ' 个模型')
+  $('built').textContent = t('updated') + ' ' + new Date(bank.built_at).toLocaleString(root.lang, { dateStyle: 'medium', timeStyle: 'short' })
+  $('bankRows').replaceChildren(...rows.map(item => {
+    const row = document.createElement('tr')
+    const name = row.insertCell()
+    name.textContent = item.display_name
+    if (item.display_name.toLowerCase() !== item.id.toLowerCase()) {
+      const id = document.createElement('small')
+      id.textContent = item.id
+      name.append(id)
+    }
+    row.insertCell().textContent = item.family_name
+    row.insertCell().textContent = item.response_count
+    return row
+  }))
+  if (!rows.length) $('bankStatus').textContent = t('noMatches')
+}
+
+async function switchView(showBank) {
+  closeMenu()
+  $('probeView').hidden = $('refresh').hidden = showBank
+  $('bankView').hidden = !showBank
+  $('probeTab').setAttribute('aria-pressed', String(!showBank))
+  $('bankTab').setAttribute('aria-pressed', String(showBank))
+  if (!showBank) return
+  if (bank || bankStatus === 'bankLoading') return renderBank()
+  bankStatus = 'bankLoading'
+  renderBank()
+  try {
+    const response = await fetch('bank', { headers })
+    if (!response.ok) throw Error('Bank unavailable')
+    bank = await response.json()
+    const families = new Set(bank.models.map(item => item.family_name))
+    for (const family of [...families].sort()) familyFilter.add(new Option(family))
+    bankStatus = null
+  } catch {
+    bankStatus = 'bankError'
+  }
+  renderBank()
+}
+
+$('probeTab').onclick = () => switchView(false)
+$('bankTab').onclick = () => switchView(true)
+bankSearch.oninput = familyFilter.onchange = renderBank
 window.onresize = placeMenu
 window.onscroll = placeMenu
 $('language').onchange = async () => {

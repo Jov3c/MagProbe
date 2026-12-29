@@ -31,6 +31,8 @@ Alternatively, [download the repository ZIP](https://github.com/Jov3c/MagProbe/a
 
 Models marked **Checked** have a recent report in the current page. Switch back to view it, or select **Run again** to request new samples. Reloading or closing the page clears these reports. If refreshing the list removes the current model, select another target before running a check.
 
+Open **Bank** to search by model name or ID, filter by family and check sample counts and the bank update time. Try `hy4` for Hunyuan. Switching views keeps a running check active.
+
 > Each round sends three sequential Chat Completions requests. Your provider may charge for them. Cancelling stops subsequent samples. Requests already sent may still incur charges.
 
 ![MagProbe showing the requested model, valid samples, confidence and candidate ranking](docs/preview.en.png)
