@@ -52,7 +52,7 @@ Open **Bank** to search by model name or ID, filter by family and check sample c
 
 ## Network and privacy
 
-- **Requests.** MagProbe uses the local Magpie gateway to list models and send sampling requests. The gateway forwards prompts to the provider. Both listing and sampling reject redirects.
+- **Requests.** Opening the detection page or refreshing the list requests models from the local Magpie gateway. Starting a check sends the selected model ID and generated test prompts to the gateway, which forwards requests to the configured provider. Browsing the bank requires no provider requests. Both listing and sampling reject redirects.
 - **Local scoring.** The plugin includes the reference bank and scores replies locally. MagProbe does not read agent sessions or save replies or gateway keys. The gateway and provider may keep their own logs.
 - **Installation warnings.** Magpie may flag outbound requests and local file access. The plugin runs a local service that reads its UI and reference files. Changing the language saves only `zh-CN` or `en` in `magprobe/language` under the host user's configuration directory.
 

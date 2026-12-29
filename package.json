@@ -1,7 +1,7 @@
 {
   "name": "magprobe",
-  "version": "0.5.0",
-  "description": "Magpie 模型指纹检测插件，使用 Dubias 指纹库在本地比对模型回复。 | Model fingerprinting for Magpie with local scoring powered by Dubias.",
+  "version": "0.5.1",
+  "description": "在 Magpie 侧边栏添加模型检测页面，将模型回复与本地指纹库比对，查看最接近的模型。 | Add a model detection page to the Magpie sidebar and compare replies against a local fingerprint bank to find the closest matches.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -22,6 +22,10 @@
     "THIRD_PARTY_NOTICES"
   ],
   "magpie": {
+    "summary": {
+      "zh": "在 Magpie 侧边栏添加模型检测页面，将模型回复与本地指纹库比对，查看最接近的模型。",
+      "en": "Add a model detection page to the Magpie sidebar and compare replies against a local fingerprint bank to find the closest matches."
+    },
     "page": {
       "title": "MagProbe",
       "file": "page/index.html",
